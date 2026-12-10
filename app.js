@@ -870,7 +870,19 @@
     installEvt.userChoice.finally(function () { installEvt = null; $('installBtn').hidden = true; closeDlg($('menu')); });
   });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { reg.update().catch(function () {}); }).catch(function () {});
+    // 새 버전이 올라오면 한 번만 새로고침해서 옛 파일과 섞이지 않게 한다
+    var reloadWanted = false;
+    function busy() { return !!(drag || listening || document.querySelector('dialog[open]') || $('textInput').value.trim()); }
+    function tryReload() { if (reloadWanted && !reloaded && !busy()) { reloaded = true; location.reload(); } }
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController) return;
+      reloadWanted = true; tryReload(); // 입력·음성·대화상자 중이면 미뤘다가 끝난 뒤에
+    });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) tryReload(); });
+    document.querySelectorAll('dialog').forEach(function (d) { d.addEventListener('close', function () { setTimeout(tryReload, 300); }); });
+    $('textForm').addEventListener('submit', function () { setTimeout(tryReload, 1500); });
   }
 
   // 자정이 지나거나 앱으로 돌아오면 '오늘'과 날씨를 다시 계산
