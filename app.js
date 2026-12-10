@@ -57,7 +57,7 @@
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '17';
+  var APP_VER = '18';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -811,7 +811,7 @@
     if (weather.warn) src.classList.add('warn');
     if (!d || !Object.keys(d.hours || {}).length) { hrs.appendChild(el('span', 'wxEmpty', '이 날짜는 예보가 없습니다')); return; }
     var isToday = viewDate === todayKey(), nowH = new Date().getHours(), nowCell = null;
-    for (var h = 5; h <= 22; h++) {
+    for (var h = 0; h <= 23; h++) { // 하루 24시간 전부
       var c = d.hours[h];
       if (!c) continue;
       var cell = el('span', 'hr' + (isToday && h === nowH ? ' now' : isToday && h < nowH ? ' past' : ''));
