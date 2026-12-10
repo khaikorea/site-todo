@@ -148,6 +148,7 @@
       else if (new RegExp('^중요\\s*(?:표시)?\\s*(?:해제|취소|빼)' + END).test(act)) type = 'unimportant';
       else if (new RegExp('^(?:중요|중요해|별표)' + END).test(act)) type = 'important';
       else if (new RegExp('^안전\\s*(?:업무|작업)?' + END).test(act)) type = 'safety';
+      else if (new RegExp('^(?:내일|다음\\s*날)\\s*(?:목록|할\\s*일)?\\s*(?:에|로|으로)?\\s*(?:도)?\\s*(?:추가|복사|넣어|넣기|이어서|계속)' + END).test(act)) type = 'copynext';
       if (type && n > 0) return out({ type: type, n: n });
       // 세부 작업: "3번 세부 1 완료" / "3번 세부작업 거푸집 확인" / "3번에 하위 작업으로 도면 검토 추가"
       var SUB = '(?:세부|하위|서브|소)\\s*(?:작업|항목|업무)?';
@@ -189,7 +190,7 @@
 
   // 음성 인식 후보 여러 개 중 명령으로 알아들을 수 있는 것을 고른다
   // 첫 후보가 가장 확실하다. 첫 후보가 못 알아들은 말이거나 '번호로 시작했는데 명령이 안 붙은 말'일 때만 다른 후보에서 번호 명령을 찾는다
-  var COMMANDS = { complete: 1, uncomplete: 1, delete: 1, edit: 1, safety: 1, unsafety: 1, important: 1, unimportant: 1, sub: 1, subdone: 1, subundo: 1, subdel: 1 };
+  var COMMANDS = { complete: 1, uncomplete: 1, delete: 1, edit: 1, safety: 1, unsafety: 1, important: 1, unimportant: 1, sub: 1, subdone: 1, subundo: 1, subdel: 1, copynext: 1 };
   function parseBest(alts, viewDate, today) {
     alts = alts.filter(Boolean);
     var first = parse(alts[0] || '', viewDate, today);

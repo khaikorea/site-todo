@@ -43,7 +43,7 @@ svg { width: 18px; height: 18px; flex: none; }
 .src.warn { color: var(--red); }
 .wx2 { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
 .wx2::-webkit-scrollbar { display: none; }
-.hr { flex: none; display: flex; align-items: baseline; gap: 4px; font-size: 12px; padding: 3px 7px; border-radius: 8px;
+.hr { flex: none; font-size: 12px; border-radius: 8px;
   background: var(--sunk); color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hr b { font-weight: 600; color: var(--muted); font-size: 11px; }
 .hr .t { font-weight: 600; color: var(--ink); }
@@ -100,7 +100,8 @@ body.mat .wx { display: none; }
 .body { flex: 1; min-width: 0; cursor: pointer; }
 .line1 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
 .no { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 14px; }
-.t { word-break: break-word; flex: 1 1 0; min-width: 7em; } /* 긴 글도 번호 옆에서 줄바꿈 */
+.t { word-break: break-word; }
+.line1 .t { flex: 1 1 0; min-width: 7em; } /* 긴 글도 번호 옆에서 줄바꿈 */
 .done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: #c9c5ba; }
 .tag { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; padding: 1px 6px 1px 4px; border-radius: 6px; align-self: center; }
 .tag svg { width: 12px; height: 12px; }
@@ -230,3 +231,11 @@ td:first-child { color: var(--accent-ink); font-weight: 600; width: 60%; }
 .rc:active { background: var(--sunk); }
 .sub .subchk { position: relative; }
 .sub .subchk::after { content: ''; position: absolute; inset: -8px; }
+.nextBtn { width: 100%; margin: 2px 0 10px; justify-content: center; color: var(--accent); border-color: #e9cfc3; background: #fbf3ef; font-weight: 600; }
+
+/* 시간별 날씨: 2줄 칸 (시·기온 / 풍속·강수) — 한 화면에 5~6시간 */
+.hr { display: grid; grid-template-columns: auto auto; justify-content: space-between; column-gap: 3px; row-gap: 0; align-items: baseline; padding: 3px 5px; line-height: 1.25; width: calc((100% - 16px) / 5.3); min-width: 58px; box-sizing: border-box; }
+.hr .w, .hr .r { font-size: 10.5px; letter-spacing: -.2px; }
+.hr .t { text-align: right; }
+.hr .r { text-align: right; }
+.hr .r.zero { color: var(--muted); font-weight: 400; opacity: .8; }

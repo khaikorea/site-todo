@@ -17,8 +17,23 @@
     if (!s.contacts || typeof s.contacts !== 'object') s.contacts = {};
     return s;
   }
+  // 번호 = 화면에 보이는 순서. 남은 일 1, 2, 3… 위에서부터, 완료한 일은 그 뒤로 이어서
+  function renumber(items, doneNewestFirst) {
+    var open = items.filter(function (i) { return !i.done; }).sort(function (a, b) { return ord(a) - ord(b); });
+    var fin = items.filter(function (i) { return i.done; }).sort(function (a, b) {
+      return doneNewestFirst ? (b.doneAt || 0) - (a.doneAt || 0) : (a.doneAt || 0) - (b.doneAt || 0);
+    });
+    open.forEach(function (it, i) { it.order = i + 1; it.n = i + 1; });
+    fin.forEach(function (it, i) { it.n = open.length + i + 1; });
+  }
+  function renumberAll() {
+    Object.keys(state.days).forEach(function (k) { if (state.days[k].items) renumber(state.days[k].items, false); });
+    renumber(state.mat.items, true);
+  }
   var state = load();
+  renumberAll();
   function save() {
+    renumberAll();
     try { localStorage.setItem(STORE, JSON.stringify(state)); }
     catch (e) { show('저장하지 못했습니다. 폰 저장 공간을 확인해 주세요.', true); }
   }
@@ -30,7 +45,7 @@
 
   function day(k) { var d = state.days[k] || (state.days[k] = { items: [] }); if (!d.items) d.items = []; return d; }
   function cleanup(k) { var d = state.days[k]; if (d && !d.items.length && !(d.crew && d.crew.length)) delete state.days[k]; }
-  function nextNum(items) { return items.reduce(function (m, it) { return Math.max(m, it.n); }, 0) + 1; }
+  function nextNum(items) { return items.filter(function (i) { return !i.done; }).length + 1; } // 새 항목은 남은 일 맨 끝
   function nextOrder(items) { return items.reduce(function (m, it) { return Math.max(m, ord(it)); }, 0) + 1; }
   function ord(it) { return typeof it.order === 'number' ? it.order : it.n; }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -290,6 +305,23 @@
     if (fromDate < toDate || fromDate > toDate) it.from = it.from || fromDate;
     dst.items.push(it);
   }
+  // 할 일을 다음 날 목록에 복사(오늘 것은 그대로). 끝나지 않은 세부 작업만 따라간다
+  function nextDup(it, fromDate) {
+    var d = state.days[P.addDays(fromDate, 1)];
+    return d && d.items.filter(function (i) { return !i.done && i.text === it.text && i.from === fromDate; })[0];
+  }
+  function copyToNext(it, fromDate) {
+    var to = P.addDays(fromDate, 1), dst = day(to);
+    var c = { id: uid(), text: it.text, done: false, createdAt: Date.now(), from: fromDate };
+    if (it.memo) c.memo = it.memo;
+    if (it.important) c.important = true;
+    if (it.safety) c.safety = true;
+    var subs = (it.subs || []).filter(function (x) { return !x.done; }).map(function (x) { return { text: x.text, done: false }; });
+    if (subs.length) c.subs = subs;
+    c.n = nextNum(dst.items); c.order = nextOrder(dst.items.filter(function (i) { return !i.done; }));
+    dst.items.push(c);
+    return { to: to, n: c.n };
+  }
   function carryOver(from) {
     var tk = todayKey();
     var list = pendingBefore(tk).filter(function (x) { return from === 'all' || x.k === from; });
@@ -391,7 +423,7 @@
 
   // ---------- 명령 실행 ----------
   function act(cmd, heard) {
-    var list = cmd.list || (cmd.dateSaid && cmd.type !== 'add' ? 'todo' : tab);
+    var list = cmd.type === 'copynext' ? 'todo' : cmd.list || (cmd.dateSaid && cmd.type !== 'add' ? 'todo' : tab);
     if (cmd.type === 'unknown') { show(cmd.error, true, false, heard); return; }
     if (cmd.type === 'crew') { addCrewByVoice(cmd.date, cmd.names, heard); return; }
     if (cmd.type === 'show') {
@@ -435,6 +467,11 @@
       tab = list; if (date) viewDate = date; render();
       show((list === 'mat' ? '자재 ' : '') + cmd.n + '번에 세부 ' + cmd.sub + '이(가) 없습니다.', true, false, heard); return;
     }
+    var dupN = cmd.type === 'copynext' && nextDup(item, date);
+    if (dupN) { // 이미 복사돼 있으면 되돌리기 기록을 건드리지 않고 안내만
+      tab = 'todo'; render();
+      show(shortName(P.addDays(date, 1)) + ' 목록에 이미 있습니다 (' + dupN.n + '번): ' + item.text, true, false, heard); return;
+    }
     snapshot();
     var pre = list === 'mat' ? '자재 ' : '', m;
     if (cmd.type === 'complete') {
@@ -450,6 +487,9 @@
     } else if (cmd.type === 'edit') {
       var old = item.text; item.text = cmd.text;
       m = '✎ ' + pre + cmd.n + '번 수정: ' + old + ' → ' + cmd.text;
+    } else if (cmd.type === 'copynext') {
+      var cp = copyToNext(item, date);
+      m = '➕ ' + cmd.n + '번을 ' + shortName(cp.to) + ' 목록에 추가했습니다 (' + cp.n + '번): ' + item.text;
     } else if (cmd.type === 'safety' || cmd.type === 'unsafety') {
       if (cmd.type === 'safety') item.safety = true; else delete item.safety;
       m = pre + cmd.n + '번 안전 표시 ' + (cmd.type === 'safety' ? '켬' : '끔') + ': ' + item.text;
@@ -493,6 +533,8 @@
     setPressed($('editSafety'), !!it.safety);
     $('editDateLabel').textContent = list === 'mat' ? '필요일 (없으면 비워 두기)' : '날짜 (바꾸면 그 날로 옮겨짐)';
     $('editDate').value = list === 'mat' ? (it.needBy || '') : viewDate;
+    $('editNext').hidden = list === 'mat';
+    $('editNext').textContent = shortName(P.addDays(viewDate, 1)) + ' 목록에 추가';
     editing.subs = (it.subs || []).map(function (x) { return { text: x.text, done: !!x.done }; });
     renderEditSubs();
     $('subNew').value = '';
@@ -543,6 +585,12 @@
     }
     save(); flashId = it.id; closeDlg($('editDlg')); editing = null; render();
     show(msg, false, true);
+  });
+  $('editNext').addEventListener('click', function () {
+    if (!editing) return;
+    var it = findById(editing.list, editing.date, editing.id); closeDlg($('editDlg'));
+    if (it) act({ type: 'copynext', list: 'todo', date: editing.date, n: it.n }, null);
+    editing = null;
   });
   $('editDelete').addEventListener('click', function () {
     if (!editing) return;
@@ -748,7 +796,9 @@
       cell.appendChild(el('b', null, h + '시'));
       cell.appendChild(el('span', 't', Math.round(c.t) + '°'));
       if (c.w !== undefined && c.w !== null) cell.appendChild(el('span', 'w', Math.round(c.w) + 'm/s'));
-      if (c.r > 0) cell.appendChild(el('span', 'r', (c.r < 1 ? c.r.toFixed(1) : Math.round(c.r * 10) / 10) + 'mm'));
+      else cell.appendChild(el('span', 'w', '-'));
+      var r = c.r > 0 ? c.r : 0;
+      cell.appendChild(el('span', 'r' + (r ? '' : ' zero'), (r && r < 1 ? r.toFixed(1) : Math.round(r * 10) / 10) + 'mm'));
       hrs.appendChild(cell);
       if (isToday && h === nowH) nowCell = cell;
     }

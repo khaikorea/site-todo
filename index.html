@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -107,6 +107,7 @@
   </div>
   <label class="fld">메모 <span class="muted">규격·수량·업체·위치</span><textarea id="editMemo" rows="2"></textarea></label>
   <label class="fld"><span id="editDateLabel">날짜</span><input id="editDate" type="date"></label>
+  <button id="editNext" class="btn nextBtn" type="button">내일 목록에 추가</button>
   <div class="btnRow">
     <button id="editDelete" class="btn danger">삭제</button>
     <span class="grow"></span>
@@ -181,6 +182,8 @@
     <tr><td>"1번 완료" / "1번 취소" / "1번 삭제"</td><td>완료 / 완료 되돌리기 / 지우기</td></tr>
     <tr><td>"3번 수정 거푸집 점검"</td><td>내용 고치기</td></tr>
     <tr><td>"3번 안전", "3번 중요" (+ "해제")</td><td>표시 켜기·끄기</td></tr>
+    <tr><td>"3번 내일 목록에 추가"</td><td>다음 날에도 같은 일 추가 (오늘 것은 그대로)</td></tr>
+    <tr><td colspan="2" class="muted">번호는 목록 순서입니다. 완료하거나 순서를 바꾸면 번호가 다시 매겨집니다.</td></tr>
     <tr><td>"3번 세부 도면 검토"</td><td>3번에 세부 작업 추가</td></tr>
     <tr><td>"3번 세부 1 완료" (+ 취소·삭제)</td><td>세부 작업 체크</td></tr>
     <tr><td>"오늘 용역 김철수 박영희"</td><td>출역 용역 기록</td></tr>
@@ -198,8 +201,8 @@
   <div class="btnRow"><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>
 </dialog>
 
-<script src="parser.js?v=8"></script>
-<script src="weather.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="parser.js?v=13"></script>
+<script src="weather.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

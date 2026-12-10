@@ -119,5 +119,9 @@ t('자재 입고 검수', { type: 'add', list: null });
 t('3번 세부 완료', { type: 'unknown' });
 t('3번 세부 0 완료', { type: 'unknown' });
 { const c = parse('용역 김철수 씨', VIEW, TODAY); if (c.type !== 'crew' || c.names.join() !== '김철수') { fail++; console.log('FAIL 씨', c); } }
+t('3번 내일 목록에 추가', { type: 'copynext', n: 3 });
+t('3번 내일도 추가', { type: 'copynext', n: 3 });
+t('삼번 내일에 추가해줘', { type: 'copynext', n: 3 });
+t('내일 할일 3번 도면 추가', { type: 'add' });
 console.log(fail ? `\n${fail}개 실패` : '모두 통과');
 process.exit(fail ? 1 : 0);
