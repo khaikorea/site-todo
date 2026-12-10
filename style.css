@@ -239,3 +239,16 @@ td:first-child { color: var(--accent-ink); font-weight: 600; width: 60%; }
 .hr .t { text-align: right; }
 .hr .r { text-align: right; }
 .hr .r.zero { color: var(--muted); font-weight: 400; opacity: .8; }
+
+/* 촘촘한 목록: 한 화면에 15개 이상 */
+.item { padding: 5px 10px 5px 2px; gap: 5px; }
+.item .body { line-height: 1.35; }
+.grip { height: 20px; width: 22px; }
+.chk { width: 20px; height: 20px; margin-top: 0; position: relative; }
+.chk::after { content: ''; position: absolute; inset: -6px; } /* 누르는 영역은 넓게 유지 */
+.memo { font-size: 12.5px; margin-top: 0; }
+.subs { margin-top: 2px; }
+.sub { padding: 1px 0; }
+.sub .subchk::after { inset: -1px -8px; } /* 세로로 넓히면 아래 세부 작업과 겹침 */
+.grip { position: relative; }
+.grip::after { content: ''; position: absolute; inset: -5px 0; }
