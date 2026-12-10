@@ -241,7 +241,7 @@ td:first-child { color: var(--accent-ink); font-weight: 600; width: 60%; }
 .hr .r.zero { color: var(--muted); font-weight: 400; opacity: .8; }
 
 /* 촘촘한 목록: 한 화면에 15개 이상 */
-.item { padding: 5px 10px 5px 2px; gap: 5px; }
+.item { padding: 7px 10px 7px 2px; gap: 5px; }
 .item .body { line-height: 1.35; }
 .grip { height: 20px; width: 22px; }
 .chk { width: 20px; height: 20px; margin-top: 0; position: relative; }
