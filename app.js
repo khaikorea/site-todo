@@ -57,16 +57,25 @@
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '14';
+  var APP_VER = '15';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
-    // 저장해 둔 앱 파일만 지우고 다시 받는다. 할 일(localStorage)은 건드리지 않음
-    var jobs = [];
-    if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
-    if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+    // 이 앱의 저장 파일만 지우고 다시 받는다. 할 일(localStorage)은 건드리지 않음
+    var base = location.href.split('?')[0].replace(/[^\/]*$/, '');
     show('새 버전을 받는 중…', false, false);
-    Promise.all(jobs).catch(function () {}).then(function () { location.replace(location.pathname + '?u=' + Date.now()); });
+    // 먼저 인터넷이 실제로 되는지 확인 (안 되면 아무것도 지우지 않음)
+    fetch('index.html?u=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('bad');
+      var jobs = [];
+      if (window.caches) jobs.push(caches.keys().then(function (ks) {
+        return Promise.all(ks.filter(function (k) { return k.indexOf('voice-todo-') === 0; }).map(function (k) { return caches.delete(k); }));
+      }));
+      if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+        return Promise.all(rs.filter(function (x) { return x.scope.indexOf(base) === 0; }).map(function (x) { return x.unregister(); }));
+      }));
+      return Promise.all(jobs).catch(function () {}).then(function () { location.replace(location.pathname + '?u=' + Date.now()); });
+    }).catch(function () { show('인터넷이 연결된 곳에서 다시 눌러 주세요.', true); });
   });
 
   // ---------- 날짜 표시 ----------
