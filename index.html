@@ -4,63 +4,82 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>현장 할일</title>
-<meta name="theme-color" content="#1f3a5f">
+<meta name="theme-color" content="#faf9f5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z M14 3v5h5 M10 13h6 M10 17h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z" fill="currentColor"/><path d="M9 12l2 2 4-4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="currentColor"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z" fill="currentColor"/><circle cx="12" cy="10" r="2.4" fill="#fff"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 3.5l3 .5 1.2 3.6-2 1.5a12 12 0 006.1 6.1l1.5-2 3.6 1.2.5 3a2 2 0 01-2 2.1A16.5 16.5 0 014.5 5.5a2 2 0 012.1-2z" fill="currentColor"/></symbol>
+</svg>
+
 <header class="top">
-  <div class="topRow">
-    <button id="prevDay" class="nav" aria-label="이전 날">◀</button>
-    <div class="dateBox">
-      <div id="dateRel" class="dateRel">오늘</div>
-      <div id="dateLabel" class="dateLabel"></div>
-    </div>
-    <button id="nextDay" class="nav" aria-label="다음 날">▶</button>
-    <button id="menuBtn" class="nav menu" aria-label="메뉴">⋯</button>
+  <div class="bar">
+    <button id="prevDay" class="icon" aria-label="이전 날"><svg><use href="#i-left"/></svg></button>
+    <button id="dateBtn" class="dateBtn" aria-label="날짜 고르기">
+      <span id="dateRel" class="dateRel">오늘</span>
+      <span id="dateLabel" class="dateLabel"></span>
+    </button>
+    <button id="nextDay" class="icon" aria-label="다음 날"><svg><use href="#i-right"/></svg></button>
+    <input id="datePick" type="date" class="datePick" tabindex="-1" aria-hidden="true">
+    <span class="grow"></span>
+    <button id="goToday" class="pill" hidden>오늘</button>
+    <button id="reportBtn" class="icon" aria-label="완료 작업 정리"><svg><use href="#i-doc"/></svg></button>
+    <button id="menuBtn" class="icon" aria-label="메뉴"><svg><use href="#i-more"/></svg></button>
   </div>
-  <button id="weather" class="weather" hidden></button>
-  <nav class="tabs">
-    <button id="tabTodo" class="tab on">📋 할 일</button>
-    <button id="tabMat" class="tab">🧱 자재 신청 <span id="matBadge" class="badge" hidden></span></button>
+  <div id="weather" class="wx" hidden>
+    <button id="wxTop" class="wx1">
+      <span class="place"><svg><use href="#i-pin"/></svg><span id="wxPlace"></span></span>
+      <span id="wxUv" class="uv"></span>
+      <span class="grow"></span>
+      <span id="wxSrc" class="src"></span>
+    </button>
+    <div id="wxHours" class="wx2"></div>
+  </div>
+  <nav class="seg" role="tablist">
+    <button id="tabTodo" class="on" role="tab">할 일 <span id="todoBadge" class="cnt"></span></button>
+    <button id="tabMat" role="tab">자재 신청 <span id="matBadge" class="cnt"></span></button>
   </nav>
 </header>
 
-<button id="goToday" class="goToday" hidden>오늘로 돌아가기</button>
-
 <main>
   <div id="todoView">
+    <div id="crewRow" class="crew"></div>
     <div id="carryBanner" class="banner" hidden></div>
-    <section>
-      <h2>할 일 <span id="todoCount" class="count"></span></h2>
-      <ul id="todoList" class="list"></ul>
-      <p id="todoEmpty" class="empty">할 일이 없습니다. 아래 🎤 버튼을 누르고 말해 보세요.</p>
-    </section>
-    <section>
-      <h2>한 일 <span id="doneCount" class="count"></span></h2>
-      <ul id="doneList" class="list done"></ul>
-    </section>
+    <ul id="todoList" class="list"></ul>
+    <p id="todoEmpty" class="empty">할 일이 없습니다. 🎤를 누르고 "오늘 할일 …"처럼 말해 보세요.</p>
+    <button id="doneToggle" class="sectionToggle" hidden>완료 <span id="doneCount"></span><span class="chev">▾</span></button>
+    <ul id="doneList" class="list done"></ul>
   </div>
 
   <div id="matView" hidden>
-    <section>
-      <h2>신청할 자재 <span id="matCount" class="count"></span>
-        <button id="shareMat" class="shareBtn">📤 목록 보내기</button></h2>
-      <ul id="matList" class="list"></ul>
-      <p id="matEmpty" class="empty">신청할 자재가 없습니다. 🎤 누르고 "자재 철근 D13 50본"처럼 말해 보세요.</p>
-    </section>
-    <section>
-      <h2>신청 완료 <span id="matDoneCount" class="count"></span></h2>
-      <ul id="matDoneList" class="list done"></ul>
-    </section>
+    <div class="sectionHead"><span>신청할 자재 <span id="matCount" class="muted"></span></span>
+      <button id="shareMat" class="pill">목록 보내기</button></div>
+    <ul id="matList" class="list"></ul>
+    <p id="matEmpty" class="empty">신청할 자재가 없습니다. "자재 철근 D13 50본"처럼 말해 보세요.</p>
+    <button id="matDoneToggle" class="sectionToggle" hidden>신청 완료 <span id="matDoneCount"></span><span class="chev">▾</span></button>
+    <ul id="matDoneList" class="list done"></ul>
   </div>
 </main>
+
+<div id="dropbar" class="dropbar" hidden></div>
 
 <div id="feedback" class="feedback" hidden>
   <div id="heard" class="heard"></div>
@@ -69,83 +88,114 @@
 
 <footer class="bottom">
   <form id="textForm" class="textForm" autocomplete="off">
-    <input id="textInput" type="text" enterkeyhint="send" placeholder="글자로 입력 (예: 내일 할일 도면 출력)">
-    <button type="submit" class="send" aria-label="입력">↵</button>
+    <input id="textInput" type="text" enterkeyhint="send" placeholder="입력하거나 🎤로 말하기">
+    <button type="submit" class="send" aria-label="입력"><svg><use href="#i-send"/></svg></button>
   </form>
-  <button id="micBtn" class="mic" aria-label="말하기">🎤</button>
-  <div id="micHint" class="micHint">눌러서 말하기</div>
+  <button id="micBtn" class="mic" aria-label="말하기"><svg><use href="#i-mic"/></svg></button>
 </footer>
 
-<dialog id="editDlg">
+<dialog id="editDlg" class="sheet">
   <h3 id="editTitle">수정</h3>
   <label class="fld">내용<textarea id="editText" rows="2"></textarea></label>
-  <label class="fld">메모 (규격·수량·업체·위치 등)<textarea id="editMemo" rows="3"></textarea></label>
+  <div class="toggles">
+    <button id="editImportant" class="toggle imp" aria-pressed="false"><svg><use href="#i-star"/></svg>중요</button>
+    <button id="editSafety" class="toggle safe" aria-pressed="false"><svg><use href="#i-shield"/></svg>안전 업무</button>
+  </div>
+  <div class="fld">세부 작업
+    <div id="editSubs" class="subList"></div>
+    <div class="subAddRow"><input id="subNew" type="text" placeholder="세부 작업 추가" enterkeyhint="done"><button id="subAdd" type="button" class="btn">추가</button></div>
+  </div>
+  <label class="fld">메모 <span class="muted">규격·수량·업체·위치</span><textarea id="editMemo" rows="2"></textarea></label>
   <label class="fld"><span id="editDateLabel">날짜</span><input id="editDate" type="date"></label>
   <div class="btnRow">
-    <button id="editDelete" class="menuItem danger">삭제</button>
-    <button class="menuItem" data-close>취소</button>
-    <button id="editSave" class="menuItem primary">저장</button>
+    <button id="editDelete" class="btn danger">삭제</button>
+    <span class="grow"></span>
+    <button class="btn" data-close autofocus>취소</button>
+    <button id="editSave" class="btn primary">저장</button>
   </div>
 </dialog>
 
-<dialog id="menu">
+<dialog id="crewDlg" class="sheet">
+  <h3 id="crewTitle">출역 용역</h3>
+  <p class="small">최대 6명. 전화번호를 넣으면 이름을 눌러 바로 전화할 수 있습니다.</p>
+  <div id="crewRows" class="crewRows"></div>
+  <div id="crewRecentWrap" class="recentWrap">
+    <div class="recentHead"><span>최근 출역 용역 <span class="muted">· 누르면 빈 칸에 들어갑니다</span></span><button id="crewClear" class="linkBtn" type="button">전화번호 지우기</button></div>
+    <div id="crewRecent" class="recent"></div>
+  </div>
+  <div class="btnRow">
+    <button id="crewPrev" class="btn">전날 용역 불러오기</button>
+    <span class="grow"></span>
+    <button class="btn" data-close autofocus>취소</button>
+    <button id="crewSave" class="btn primary">저장</button>
+  </div>
+</dialog>
+
+<dialog id="reportDlg" class="sheet tall">
+  <div class="dlgHead"><h3>완료 작업 정리</h3>
+    <select id="reportRange">
+      <option value="month">이번 달</option>
+      <option value="last">지난 달</option>
+      <option value="3m">최근 3개월</option>
+      <option value="all">전체</option>
+    </select></div>
+  <p class="small">용역이 출역한 날만 날짜순으로 모았습니다.</p>
+  <textarea id="reportText" class="report" readonly></textarea>
+  <div class="btnRow">
+    <span id="reportInfo" class="small"></span>
+    <span class="grow"></span>
+    <button class="btn" data-close>닫기</button>
+    <button id="reportCopy" class="btn primary" autofocus>전체 복사</button>
+  </div>
+</dialog>
+
+<dialog id="menu" class="sheet">
   <h3>메뉴</h3>
-  <button id="installBtn" class="menuItem" hidden>📲 홈 화면에 설치</button>
-  <button id="helpBtn" class="menuItem">❓ 사용법</button>
-  <button id="weatherBtn" class="menuItem">🌤 기상청 날씨 키 설정</button>
-  <button id="exportBtn" class="menuItem">💾 백업 파일로 내보내기</button>
-  <button id="importBtn" class="menuItem">📂 백업 파일 불러오기</button>
+  <button id="installBtn" class="menuItem" hidden>홈 화면에 설치</button>
+  <button id="helpBtn" class="menuItem">사용법</button>
+  <button id="weatherBtn" class="menuItem">기상청 날씨 키 설정</button>
+  <button id="exportBtn" class="menuItem">백업 파일로 내보내기</button>
+  <button id="importBtn" class="menuItem">백업 파일 불러오기</button>
   <input id="importFile" type="file" accept="application/json,.json" hidden>
   <p id="backupInfo" class="small"></p>
-  <button class="menuItem close" data-close>닫기</button>
+  <p class="small">백업 파일에는 할 일과 함께 용역 이름·전화번호도 들어갑니다. 보관에 주의해 주세요.</p>
+  <div class="btnRow"><span class="grow"></span><button class="btn" data-close>닫기</button></div>
 </dialog>
 
-<dialog id="keyDlg">
+<dialog id="keyDlg" class="sheet">
   <h3>기상청 날씨 키</h3>
-  <p class="small">키를 넣으면 온도·강수량을 <b>기상청 단기예보</b>로 보여 줍니다(오늘~3일 뒤).
-  키가 없으면 무료 세계 기상 모델(Open-Meteo)로 보여 줍니다. 자외선은 어느 쪽이든 Open-Meteo 값입니다.</p>
-  <p class="small">받는 법: 공공데이터포털(data.go.kr) 가입 → "기상청_단기예보 조회서비스" 활용신청 → 마이페이지의 <b>일반 인증키(Decoding)</b> 복사.
-  신청 직후 1시간쯤은 키가 아직 안 먹을 수 있습니다.</p>
+  <p class="small">키를 넣으면 시간별 기온·풍속·강수량을 <b>기상청 단기예보</b>로 보여 줍니다(오늘~3일 뒤).
+  키가 없거나 그 뒤 날짜는 무료 세계 기상 모델(Open-Meteo) 값입니다. 자외선은 어느 쪽이든 Open-Meteo 값입니다.</p>
+  <p class="small">받는 법: 공공데이터포털(data.go.kr) 가입 → "기상청_단기예보 조회서비스" 활용신청 → 마이페이지의 <b>일반 인증키(Decoding)</b> 복사. 신청 직후 1시간쯤은 아직 안 될 수 있습니다.</p>
   <label class="fld">인증키<input id="keyInput" type="text" autocomplete="off" spellcheck="false" placeholder="비워 두면 Open-Meteo 사용"></label>
   <p id="keyStatus" class="small"></p>
-  <div class="btnRow">
-    <button class="menuItem" data-close>취소</button>
-    <button id="keySave" class="menuItem primary">저장</button>
-  </div>
+  <div class="btnRow"><span class="grow"></span><button class="btn" data-close autofocus>취소</button><button id="keySave" class="btn primary">저장</button></div>
 </dialog>
 
-<dialog id="help">
+<dialog id="help" class="sheet tall">
   <h3>이렇게 말하세요</h3>
   <table>
-    <tr><td>"오늘 할일 자재 발주 확인"</td><td>오늘 목록에 추가</td></tr>
-    <tr><td>"내일 할일 현장 사진 정리"</td><td>내일 목록에 추가</td></tr>
-    <tr><td>"모레 할일 …", "12월 15일 할일 …", "다음주 월요일 할일 …"</td><td>그 날짜에 추가</td></tr>
-    <tr><td>"3번 완료"</td><td>보고 있는 목록의 3번 완료</td></tr>
-    <tr><td>"오늘 할일 3번 완료"</td><td>오늘 3번 완료</td></tr>
-    <tr><td>"3번 취소" / "3번 삭제"</td><td>완료 되돌리기 / 지우기</td></tr>
-    <tr><td>"3번 수정 거푸집 점검", "3번을 거푸집 점검으로 바꿔줘"</td><td>내용 고치기</td></tr>
+    <tr><td>"오늘 할일 자재 발주 확인"</td><td>오늘에 추가</td></tr>
+    <tr><td>"내일 할일 …", "12월 15일 할일 …"</td><td>그 날짜에 추가</td></tr>
+    <tr><td>"안전업무 비계 점검", "중요 견적서 제출"</td><td>표시를 붙여 추가</td></tr>
+    <tr><td>"1번 완료" / "1번 취소" / "1번 삭제"</td><td>완료 / 완료 되돌리기 / 지우기</td></tr>
+    <tr><td>"3번 수정 거푸집 점검"</td><td>내용 고치기</td></tr>
+    <tr><td>"3번 안전", "3번 중요" (+ "해제")</td><td>표시 켜기·끄기</td></tr>
+    <tr><td>"3번 세부 도면 검토"</td><td>3번에 세부 작업 추가</td></tr>
+    <tr><td>"3번 세부 1 완료" (+ 취소·삭제)</td><td>세부 작업 체크</td></tr>
+    <tr><td>"오늘 용역 김철수 박영희"</td><td>출역 용역 기록</td></tr>
+    <tr><td>"자재 철근 D13 50본", "자재 3번 완료"</td><td>자재 신청 목록</td></tr>
     <tr><td>"내일", "어제 보여줘"</td><td>그 날짜로 이동</td></tr>
   </table>
-  <h3>자재 신청 목록</h3>
-  <table>
-    <tr><td>"자재 철근 D13 50본"</td><td>신청할 자재에 추가</td></tr>
-    <tr><td>"자재 내일 레미콘 30루베"</td><td>필요일(내일)과 함께 추가</td></tr>
-    <tr><td>"자재 3번 완료"</td><td>신청 완료로 이동</td></tr>
-    <tr><td>"자재 3번 취소 / 삭제 / 수정 …"</td><td>할 일과 같음</td></tr>
-  </table>
-  <p class="small">말 앞에 "자재"(또는 "구매 신청")를 붙이면 자재 목록, "할일"을 붙이면 할 일 목록으로 갑니다.
-  아무것도 안 붙이면 지금 보고 있는 탭에 들어갑니다.<br>
-  항목 글자를 누르면 내용·메모·날짜를 자세히 고칠 수 있습니다.<br>
-  번호는 항목마다 고정이라 완료해도 바뀌지 않습니다. 잘못 알아들었으면 바로 <b>되돌리기</b>를 누르세요.</p>
-  <h3>날씨</h3>
-  <p class="small">날짜 아래에 그날의 기온·자외선·강수량이 나옵니다(현재 위치 기준, 30분마다 갱신). 누르면 새로 불러옵니다.</p>
+  <p class="small"><b>손으로</b>: 항목 왼쪽 ⠿를 잡고 끌면 순서가 바뀌고, 아래에 뜨는 "내일로·모레로"에 놓으면 그 날로 옮겨집니다.
+  글자를 누르면 내용·메모·날짜·중요·안전을 고칠 수 있습니다. 위의 📄는 용역이 나온 날의 완료 작업을 글로 모아 복사하는 곳입니다.</p>
+  <p class="small">번호는 항목마다 고정이라 순서를 바꾸거나 완료해도 바뀌지 않습니다. 잘못 알아들었으면 바로 <b>되돌리기</b>를 누르세요.
+  음성은 또박또박, 버튼을 누르고 0.5초쯤 뒤에 말하면 더 잘 알아듣습니다.</p>
   <h3>설치</h3>
-  <p class="small"><b>안드로이드(크롬)</b>: 메뉴 → "홈 화면에 설치" 또는 크롬 ⋮ → "앱 설치".<br>
-  <b>아이폰(사파리)</b>: 아래 공유 버튼 → "홈 화면에 추가".<br>
-  아이폰에서 🎤가 안 되면 글자 입력칸을 누르고 키보드의 🎤(받아쓰기)로 말하면 됩니다.</p>
-  <h3>주의</h3>
+  <p class="small"><b>안드로이드(크롬)</b>: ⋮ → "앱 설치" 또는 "홈 화면에 추가". <b>아이폰(사파리)</b>: 공유 → "홈 화면에 추가".
+  아이폰에서 🎤가 안 되면 입력칸을 누르고 키보드의 받아쓰기 🎤를 쓰면 됩니다.</p>
   <p class="small">할 일은 이 폰에만 저장됩니다. 가끔 메뉴에서 <b>백업 파일로 내보내기</b>를 해 두세요.</p>
-  <button class="menuItem close" data-close>닫기</button>
+  <div class="btnRow"><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>
 </dialog>
 
 <script src="parser.js"></script>

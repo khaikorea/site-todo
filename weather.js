@@ -1,7 +1,7 @@
-// 날씨: 온도 · 자외선 · 강수량만
-//  - 온도·강수량: 기상청 단기예보(공공데이터포털 키를 넣었을 때) / 키가 없으면 Open-Meteo
+// 날씨: 윗줄 = 동 이름·자외선 / 아랫줄 = 시간별 기온·풍속·강수량
+//  - 시간별 값: 기상청 단기예보(공공데이터포털 키를 넣었을 때, 3일 안쪽) / 그 밖에는 Open-Meteo
 //  - 자외선: Open-Meteo (기상청 자외선지수는 별도 API·지역코드가 필요해 사용하지 않음)
-// Weather.get(key, force) → Promise<{ source, uvSource, current:{temp}|null, days:{'YYYY-MM-DD':{min,max,rain,uv}} }>
+// Weather.get(key, force) → Promise<{ source, place, warn, days:{'YYYY-MM-DD':{uv, hours:{시:{t,w,r}}}} }>
 (function (root) {
   'use strict';
   var CACHE = 'voiceTodo.weather', LOC = 'voiceTodo.loc';
@@ -64,6 +64,7 @@
     });
   }
 
+  // 기상청 단기예보 → { 'YYYY-MM-DD': { 시(0~23): {t, w, r} } }
   function fromKma(key, loc) {
     var g = toGrid(loc.lat, loc.lon), now = new Date();
     // 단기예보: 02·05·08·11·14·17·20·23시 발표, 10분 뒤부터 제공
@@ -71,75 +72,86 @@
     for (var i = 0; i < hrs.length; i++) if (b.getHours() >= hrs[i]) { bh = hrs[i]; break; }
     if (bh === null) { b.setDate(b.getDate() - 1); bh = 23; }
     var fc = kmaFetch('getVilageFcst', key, { numOfRows: 3000, base_date: ymd(b), base_time: pad(bh) + '00', nx: g.nx, ny: g.ny });
-    // 초단기실황(현재 기온): 매시 정각 관측, 40분 뒤 제공
-    // 오늘 최저·최고·강수량을 하루치로 맞추려고 당일 02시 발표분도 받는다 (02시 이후 발표를 쓸 때)
+    // 오늘 이른 시간대까지 채우려고 당일 02시 발표분도 받는다
     var early = (bh !== 2 && ymd(b) === ymd(now))
       ? kmaFetch('getVilageFcst', key, { numOfRows: 3000, base_date: ymd(now), base_time: '0200', nx: g.nx, ny: g.ny }).catch(function () { return []; })
       : Promise.resolve([]);
-    var o = new Date(now.getTime() - 45 * 60000);
-    var nc = kmaFetch('getUltraSrtNcst', key, { numOfRows: 20, base_date: ymd(o), base_time: pad(o.getHours()) + '00', nx: g.nx, ny: g.ny })
-      .catch(function () { return []; });
-    return Promise.all([fc, nc, early]).then(function (r) {
-      var acc = {}, todayK = dashed(ymd(now)), hasEarly = r[2].length > 0;
-      var rows = r[0].filter(function (it) { return !(hasEarly && dashed(it.fcstDate) === todayK); })
-        .concat(r[2].filter(function (it) { return dashed(it.fcstDate) === todayK; }));
-      rows.forEach(function (it) {
-        var dk = dashed(it.fcstDate), d = acc[dk] || (acc[dk] = { tmp: [], tmn: null, tmx: null, rain: 0 });
-        if (it.category === 'TMP') d.tmp.push(parseFloat(it.fcstValue));
-        else if (it.category === 'TMN') d.tmn = parseFloat(it.fcstValue);
-        else if (it.category === 'TMX') d.tmx = parseFloat(it.fcstValue);
-        else if (it.category === 'PCP') d.rain += pcp(it.fcstValue);
-      });
+    return Promise.all([fc, early]).then(function (r) {
       var days = {};
-      Object.keys(acc).forEach(function (k) {
-        var d = acc[k];
-        if (!d.tmp.length && d.tmn === null) return;
-        days[k] = { min: d.tmn !== null ? d.tmn : Math.min.apply(null, d.tmp), max: d.tmx !== null ? d.tmx : Math.max.apply(null, d.tmp),
-          rain: Math.round(d.rain * 10) / 10, partial: k === todayK && !hasEarly && bh !== 2 && !(bh === 23 && ymd(b) !== ymd(now)) };
+      // 이른 발표분을 먼저 넣고 최신 발표분으로 덮어쓴다
+      r[1].concat(r[0]).forEach(function (it) {
+        var dk = dashed(it.fcstDate), h = parseInt(it.fcstTime.slice(0, 2), 10);
+        var d = days[dk] || (days[dk] = {}), c = d[h] || (d[h] = {});
+        if (it.category === 'TMP') c.t = parseFloat(it.fcstValue);
+        else if (it.category === 'WSD') c.w = parseFloat(it.fcstValue);
+        else if (it.category === 'PCP') c.r = pcp(it.fcstValue);
       });
-      var cur = null;
-      r[1].forEach(function (it) { if (it.category === 'T1H') cur = { temp: parseFloat(it.obsrValue) }; });
-      return { source: '기상청 단기예보', current: cur, days: days };
+      return days;
     });
   }
 
-  function fromOpenMeteo(loc, withTempRain) {
+  // Open-Meteo: 자외선(하루 최고) + 시간별 기온·풍속·강수량
+  function fromOpenMeteo(loc) {
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat.toFixed(3) + '&longitude=' + loc.lon.toFixed(3) +
-      '&daily=uv_index_max' + (withTempRain ? ',temperature_2m_max,temperature_2m_min,precipitation_sum&current=temperature_2m' : '') +
-      '&timezone=Asia%2FSeoul&forecast_days=10';
+      '&daily=uv_index_max&hourly=temperature_2m,wind_speed_10m,precipitation' +
+      '&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=10';
     return fetch(url).then(function (r) { if (!r.ok) throw new Error('omError'); return r.json(); }).then(function (j) {
-      var days = {}, d = j.daily;
-      d.time.forEach(function (t, i) {
-        var o = { uv: d.uv_index_max[i] };
-        if (withTempRain) {
-          if (d.temperature_2m_max[i] === null) return;
-          o.min = d.temperature_2m_min[i]; o.max = d.temperature_2m_max[i]; o.rain = d.precipitation_sum[i] || 0;
-        }
-        days[t] = o;
+      var days = {};
+      j.daily.time.forEach(function (t, i) { days[t] = { uv: j.daily.uv_index_max[i], hours: {} }; });
+      j.hourly.time.forEach(function (t, i) {
+        var dk = t.slice(0, 10), h = parseInt(t.slice(11, 13), 10);
+        if (!days[dk] || j.hourly.temperature_2m[i] === null) return;
+        days[dk].hours[h] = { t: j.hourly.temperature_2m[i], w: j.hourly.wind_speed_10m[i], r: j.hourly.precipitation[i] || 0 };
       });
-      var cur = withTempRain && j.current && j.current.temperature_2m !== null ? { temp: j.current.temperature_2m } : null;
-      return { source: 'Open-Meteo', current: cur, days: days };
+      return days;
     });
+  }
+
+  // 동 이름: BigDataCloud(무료·키 없음) → 안 되면 OpenStreetMap
+  function placeName(loc) {
+    var PK = 'voiceTodo.place', c = null, id = loc.lat.toFixed(3) + ',' + loc.lon.toFixed(3);
+    var lat = loc.lat.toFixed(3), lon = loc.lon.toFixed(3); // 정밀 좌표 대신 약 100m 단위로만 보낸다
+    try { c = JSON.parse(localStorage.getItem(PK)); } catch (e) {}
+    if (c && c.id === id) return Promise.resolve(c.name);
+    function keep(n) { if (n) localStorage.setItem(PK, JSON.stringify({ id: id, name: n })); return n || ''; }
+    return fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=ko')
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.locality || /[A-Za-z]/.test(j.locality)) throw new Error('none'); return keep(j.locality); })
+      .catch(function () {
+        return fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=ko&lat=' + lat + '&lon=' + lon)
+          .then(function (r) { return r.json(); })
+          .then(function (j) { var a = j.address || {}; return keep(a.quarter || a.suburb || a.neighbourhood || a.village || a.town || a.borough || ''); })
+          .catch(function () { return c ? c.name : ''; });
+      });
   }
 
   function combine(key, loc) {
-    var uv = fromOpenMeteo(loc, !key).catch(function () { return null; });
-    if (!key) return uv.then(function (om) { if (!om) throw new Error('omError'); om.uvSource = 'Open-Meteo'; return om; });
-    return Promise.all([fromKma(key, loc).catch(function (e) { return { failed: e.message }; }), uv]).then(function (r) {
-      var k = r[0];
-      if (k.failed) {
-        return fromOpenMeteo(loc, true).then(function (om) { om.uvSource = 'Open-Meteo'; om.warn = k.failed === 'badKey' ? 'badKey' : 'kmaError'; return om; });
+    var om = fromOpenMeteo(loc).catch(function () { return null; });
+    var km = key ? fromKma(key, loc).catch(function (e) { return { failed: e.message }; }) : Promise.resolve(null);
+    return Promise.all([om, km, placeName(loc)]).then(function (r) {
+      var days = r[0] || {}, warn = null, source = 'Open-Meteo';
+      if (r[1] && r[1].failed) warn = r[1].failed === 'badKey' ? 'badKey' : 'kmaError';
+      else if (r[1]) {
+        source = '기상청 단기예보';
+        Object.keys(r[1]).forEach(function (dk) {
+          var d = days[dk] || (days[dk] = { uv: null, hours: {} });
+          Object.keys(r[1][dk]).forEach(function (h) {
+            var k = r[1][dk][h];
+            if (k.t === undefined) return;
+            var o = d.hours[h] || {};
+            d.hours[h] = { t: k.t, w: k.w !== undefined ? k.w : o.w, r: k.r !== undefined ? k.r : (o.r || 0), kma: true };
+          });
+        });
       }
-      if (r[1]) Object.keys(k.days).forEach(function (d) { if (r[1].days[d]) k.days[d].uv = r[1].days[d].uv; });
-      k.uvSource = r[1] ? 'Open-Meteo' : null;
-      return k;
+      if (!r[0] && !(r[1] && !r[1].failed)) throw new Error('omError');
+      return { source: source, uvSource: 'Open-Meteo', place: r[2], warn: warn, days: days };
     });
   }
 
   function get(key, force) {
     var c = null;
     try { c = JSON.parse(localStorage.getItem(CACHE)); } catch (e) {}
-    var mode = key ? 'kma' : 'om';
+    var mode = (key ? 'kma' : 'om') + '2';
     if (!force && c && c.mode === mode && Date.now() - c.t < TTL) return Promise.resolve(c.data);
     return getLocation().then(function (loc) {
       return combine(key, loc).then(function (data) {

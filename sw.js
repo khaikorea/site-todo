@@ -1,5 +1,5 @@
 // 오프라인에서도 앱 화면이 열리도록 앱 파일을 저장해 둔다 (날씨는 저장하지 않음)
-var CACHE = 'voice-todo-v3';
+var CACHE = 'voice-todo-v5';
 var FILES = ['./', 'index.html', 'style.css', 'parser.js', 'weather.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', function (e) {

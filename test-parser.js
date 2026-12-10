@@ -1,5 +1,5 @@
 // 실행: node test-parser.js
-const { parse } = require('./parser.js');
+const { parse, parseBest } = require('./parser.js');
 const TODAY = '2026-12-10'; // 목요일
 const VIEW = '2026-12-10';
 let fail = 0;
@@ -65,5 +65,59 @@ t('오늘 할일 목록', { type: 'show', list: 'todo' });
 t('오늘의할일 도면', { type: 'add', text: '도면', date: '2026-12-10' });
 t('3번 끝났습니다', { type: 'complete', n: 3 });
 t('오늘 3번 완료', { type: 'complete', dateSaid: '2026-12-10', list: null });
+// 2차: 음성 인식 변형·안전·용역
+t('1번완료', { type: 'complete', n: 1 });
+t('1번 완료', { type: 'complete', n: 1 });
+t('일번 완료', { type: 'complete', n: 1 });
+t('일본 완료', { type: 'complete', n: 1 });
+t('1분 완료', { type: 'complete', n: 1 });
+t('2본 삭제', { type: 'delete', n: 2 });
+t('일 번 완료', { type: 'complete', n: 1 });
+t('1번 완료요', { type: 'complete', n: 1 });
+t('50본 철근 추가', { type: 'add' });
+t('3번 안전', { type: 'safety', n: 3 });
+t('3번 안전 표시해줘', { type: 'safety', n: 3 });
+t('3번 안전 해제', { type: 'unsafety', n: 3 });
+t('오늘 안전업무 비계 점검', { type: 'add', safety: true, text: '비계 점검', date: '2026-12-10' });
+t('안전업무 내일 할일 TBM', { type: 'add', safety: true, text: 'TBM', date: '2026-12-11', list: 'todo' });
+t('안전점검 일지 작성', { type: 'add', text: '안전점검 일지 작성', safety: undefined });
+t('오늘 용역 김철수 박영희', { type: 'crew', date: '2026-12-10' });
+t('용역 김철수, 이영희 추가', { type: 'crew' });
+{ const c = parse('용역 김철수 박영희', VIEW, TODAY); if (c.names.join('|') !== '김철수|박영희') { fail++; console.log('FAIL names', c.names); } }
+{ const c = parseBest(['일본 왕료', '1번 완료'], VIEW, TODAY); if (c.type !== 'complete' || c.n !== 1) { fail++; console.log('FAIL parseBest', c); } }
+{ const c = parseBest(['내일 할일 도면 출력', '내일 할 일 도면 출력'], VIEW, TODAY); if (c.type !== 'add' || c.heard !== '내일 할일 도면 출력') { fail++; console.log('FAIL parseBest add', c); } }
+t('3번 중요', { type: 'important', n: 3 });
+t('3번 중요 표시', { type: 'important', n: 3 });
+t('3번 중요 해제', { type: 'unimportant', n: 3 });
+t('내일 중요 할일 견적서 제출', { type: 'add', important: true, text: '견적서 제출', date: '2026-12-11' });
+t('중요 안전업무 크레인 작업 허가', { type: 'add', important: true, safety: true, text: '크레인 작업 허가' });
+t('중요한 회의 자료', { type: 'add', important: undefined, text: '중요한 회의 자료' });
+// 세부 작업
+t('3번 세부작업 거푸집 확인', { type: 'sub', n: 3, text: '거푸집 확인' });
+t('3번 세부 도면 검토', { type: 'sub', n: 3, text: '도면 검토' });
+t('3번에 하위 작업으로 도면 검토 추가', { type: 'sub', n: 3, text: '도면 검토' });
+t('3번 세부 1 완료', { type: 'subdone', n: 3, sub: 1 });
+t('3번 세부 2번 완료', { type: 'subdone', n: 3, sub: 2 });
+t('3번 세부 1 취소', { type: 'subundo', n: 3, sub: 1 });
+t('3번 세부 1 삭제', { type: 'subdel', n: 3, sub: 1 });
+t('자재 2번 세부 결속선 추가', { type: 'sub', list: 'mat', n: 2, text: '결속선' });
+t('3번 완료', { type: 'complete', n: 3 });
+// 3차 감독관 지적
+t('용역 업체에 연락', { type: 'add', text: '용역 업체에 연락' });
+t('용역 단가 확인', { type: 'add', text: '용역 단가 확인' });
+t('출역 인원 확인', { type: 'add', text: '출역 인원 확인' });
+t('인부 3명 추가 요청', { type: 'add' });
+t('오늘 용역 김철수하고 박영희', { type: 'crew' });
+{ const c = parse('용역 김와수', VIEW, TODAY); if (c.type !== 'crew' || c.names[0] !== '김와수') { fail++; console.log('FAIL 김와수', c); } }
+{ const c = parse('오늘 용역 김철수하고 박영희', VIEW, TODAY); if (c.names.join('|') !== '김철수|박영희') { fail++; console.log('FAIL 하고', c.names); } }
+t('오늘 중요 자재 발주', { type: 'add', list: null, important: true, text: '자재 발주' });
+t('자재 발주 확인', { type: 'add', list: null, text: '자재 발주 확인' });
+t('자재 입고 검수', { type: 'add', list: null });
+{ const c = parseBest(['용역업체 연락', '용역 업체 연락'], VIEW, TODAY); if (c.type !== 'add') { fail++; console.log('FAIL pb1', c); } }
+{ const c = parseBest(['거푸집 3번 완료 확인', '3번 완료'], VIEW, TODAY); if (c.type !== 'add') { fail++; console.log('FAIL pb2', c); } }
+{ const c = parseBest(['일본 왕료', '1번 완료'], VIEW, TODAY); if (c.type !== 'complete') { fail++; console.log('FAIL pb3', c); } }
+t('3번 세부 완료', { type: 'unknown' });
+t('3번 세부 0 완료', { type: 'unknown' });
+{ const c = parse('용역 김철수 씨', VIEW, TODAY); if (c.type !== 'crew' || c.names.join() !== '김철수') { fail++; console.log('FAIL 씨', c); } }
 console.log(fail ? `\n${fail}개 실패` : '모두 통과');
 process.exit(fail ? 1 : 0);

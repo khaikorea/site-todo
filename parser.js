@@ -86,54 +86,97 @@
 
   var KEYWORD = /^(해야\s*할\s*일|할\s*일|할일|투두|to\s*do)\s*(은|는|에|:|으로|로)?\s*/i;
   var MAT = /^(자재\s*구매\s*신청|자재\s*신청|자재\s*구매|구매\s*신청|자재|구매)\s*(목록|리스트)?\s*(은|는|에|:)?(?=\s|$)\s*/;
-  var LEAD_PARTICLE = /^\s*(?:(?:의|에는|에도|에)(?=\s|할\s*일|해야|투두|자재|구매))?\s*/;
+  var SAFETY = /^(\[안전\]|안전\s*업무|안전\s*작업)\s*(로|으로|:)?(?=\s|$)\s*/;
+  var IMPORTANT = /^(\[중요\]|중요\s*업무|중요\s*작업|중요한\s*일|중요)\s*(로|으로|:)?(?=\s|$)\s*/;
+  var CREW = /^(용역|출역|인부)\s*(은|는|:|명단)?(?=\s|$)\s*/;
+  var LEAD_PARTICLE = /^\s*(?:(?:의|에는|에도|에)(?=\s|할\s*일|해야|투두|자재|구매|안전|중요|용역|출역))?\s*/;
+  // 음성 인식이 '번'을 '본·분·뻔'으로, '일번'을 '일본'으로 받아쓰는 경우까지 받는다
+  var BEON = '(번|본|분|뻔|벌)';
 
   function parse(input, viewDate, today) {
     var s = String(input || '').replace(/[​]/g, '').replace(/\s+/g, ' ').trim();
     s = s.replace(/[.,!?~。]+$/g, '').trim();
     if (!s) return { type: 'unknown', error: '아무 말도 들리지 않았습니다.' };
 
-    var date = null, hadKeyword = false, r;
-    if ((r = takeDate(s, today))) { date = r.date; s = r.rest.replace(LEAD_PARTICLE, '').trim(); }
-    if (KEYWORD.test(s)) { hadKeyword = true; s = s.replace(KEYWORD, '').trim(); }
-    if (!date && (r = takeDate(s, today))) { date = r.date; s = r.rest.replace(LEAD_PARTICLE, '').trim(); }
-    if (!hadKeyword && KEYWORD.test(s)) { hadKeyword = true; s = s.replace(KEYWORD, '').trim(); }
-    // 목록 구분: "자재 …", "구매 신청 …" → 자재 목록 / "할일 …" → 할 일 / 없으면 지금 보는 탭
-    var list = hadKeyword ? 'todo' : null;
-    if (!hadKeyword && MAT.test(s)) {
-      list = 'mat'; s = s.replace(MAT, '').trim();
-      if (!date && (r = takeDate(s, today))) { date = r.date; s = r.rest.replace(LEAD_PARTICLE, '').trim(); }
+    var date = null, hadKeyword = false, safety = false, important = false, list = null, crewWord = '', r;
+    function eatDate() { if (!date && (r = takeDate(s, today))) { date = r.date; s = r.rest.replace(LEAD_PARTICLE, '').trim(); return true; } return false; }
+    // 날짜·"할일"·"안전업무"·"자재"·"용역" 머리말은 순서에 상관없이 떼어 낸다
+    for (var guard = 0; guard < 5; guard++) {
+      var hit = eatDate();
+      if (!hadKeyword && KEYWORD.test(s)) { hadKeyword = true; list = 'todo'; s = s.replace(KEYWORD, '').trim(); hit = true; }
+      if (!safety && SAFETY.test(s)) { safety = true; s = s.replace(SAFETY, '').trim(); hit = true; }
+      if (!important && IMPORTANT.test(s)) { important = true; s = s.replace(IMPORTANT, '').trim(); hit = true; }
+      if (!list && MAT.test(s) && !/^(자재|구매)\s*(발주|입고|반입|검수|확인|정리|요청|신청서|단가|견적|대금|반출|하차|수량|계획|현황)/.test(s)) { list = 'mat'; s = s.replace(MAT, '').trim(); hit = true; }
+      if (!list && CREW.test(s)) { list = 'crew'; crewWord = s.match(CREW)[0]; s = s.replace(CREW, '').trim(); hit = true; }
+      if (!hit) break;
     }
     var target = date || viewDate;
-    function out(o) { o.list = list; o.dateSaid = date; if (!o.date) o.date = target; return o; }
+    function out(o) { o.list = list === 'crew' ? null : list; o.dateSaid = date; if (!o.date) o.date = target; if (safety) o.safety = true; if (important) o.important = true; return o; }
 
-    // 번호 명령: "3번 완료", "삼번 취소", "세 번째 삭제"
-    var numRe = new RegExp('^' + NUM_SRC + '\\s*번\\s*(?:째|쨰)?\\s*(?:항목|거|것|일|할\\s*일)?\\s*(?:을|를|은|는|도)?\\s*(.*)$');
+    // 용역 이름: "오늘 용역 김철수 박영희", "용역 김철수, 이영희"
+    if (list === 'crew') {
+      var body = s.replace(/\s*(?:추가|등록|기록|적어|넣어)\s*(?:해|해줘|줘|주세요)?\s*$/, '').trim();
+      if (!body) return out({ type: 'show' });
+      body = body.replace(/\s+(씨|님)(?=\s|,|$)/g, '$1');
+      var toks = body.split(/\s*(?:,|，|\s|그리고)\s*/).filter(Boolean).map(function (x) {
+        var y = x.replace(/(하고|이랑|랑|와|과|씨|님)$/, '');   // 끝에 붙은 조사·호칭만 뗌
+        return y.length >= 2 ? y : x;
+      });
+      var NOT_NAME = /확인|연락|요청|단가|인원|업체|추가|계약|투입|정산|명단|관리|배치|전화|일정|비용|교육|현황|작업|청소|정리|\d/;
+      var nameLike = toks.length && toks.every(function (x) { return /^[가-힣]{2,4}$/.test(x) && !NOT_NAME.test(x); });
+      if (nameLike) return out({ type: 'crew', names: toks.slice(0, 6) });
+      // 이름이 아니면 '용역 단가 확인' 같은 할 일로 본다
+      s = (crewWord.trim() + ' ' + s).trim(); list = null;
+    }
+
+    // 번호 명령: "3번 완료", "1번완료", "삼번 취소", "세 번째 삭제", "일본 완료"(=1번 완료)
+    var numRe = new RegExp('^' + NUM_SRC + '\\s*' + BEON + '\\s*(?:째|쨰)?\\s*(?:항목|거|것|일|할\\s*일)?\\s*(?:을|를|은|는|도|에|의)?\\s*(.*)$');
     var nm = s.match(numRe);
-    var hangulNum = nm && !/^\d/.test(nm[1]);
+    var hangulNum = nm && !/^\d/.test(nm[1]), numLike = false;
+    var fuzzy = nm && nm[2] !== '번';
     if (nm && hangulNum && /^(이|한)$/.test(nm[1]) && /^(이|한)\s*번\s*(거|것|주|만|더|쯤|에|은|씩)/.test(s)) nm = null; // "이번 거", "한번 더"
     if (nm) {
       var n = koNum(nm[1]);
-      var act = nm[2].trim();
-      var END = '\\s*(?:해|해줘|해 줘|해주세요|해 주세요|해요|합니다|했어|했어요|했음|함|처리|시켜|시켜줘|요|됨|됐어|됐음|좀|줘|주세요|습니다|어요|됐습니다)*\\s*$';
+      var act = nm[3].trim();
+      var END = '\\s*(?:해|해줘|해 줘|해주세요|해 주세요|해요|합니다|했어|했어요|했음|함|처리|시켜|시켜줘|요|됨|됐어|됐음|좀|줘|주세요|습니다|어요|됐습니다|표시|체크)*\\s*$';
       var type = null;
       if (new RegExp('^(?:완료\\s*|체크\\s*)?(?:취소|되돌려|되돌리기|되돌림|복구|해제|원래대로)' + END).test(act) ||
           new RegExp('^(?:안\\s*했|미완료|아직)' + '.{0,6}$').test(act)) type = 'uncomplete';
       else if (new RegExp('^(?:삭제|지워|지우기|지움|빼|빼줘|없애|없애줘|제거)' + END).test(act)) type = 'delete';
-      else if (new RegExp('^(?:완료|완료됨|끝|끝남|끝났어|끝났|끝냈어|끝냈|끝냄|다\\s*했어|다\\s*했음|했어|했음|체크|done)' + END).test(act)) type = 'complete';
+      else if (new RegExp('^(?:완료|완요|왈료|완뇨|완료됨|끝|끝남|끝났어|끝났|끝냈어|끝냈|끝냄|다\\s*했어|다\\s*했음|했어|했음|체크|done)' + END).test(act)) type = 'complete';
+      else if (new RegExp('^안전\\s*(?:업무|작업)?\\s*(?:해제|취소|빼)' + END).test(act)) type = 'unsafety';
+      else if (new RegExp('^중요\\s*(?:표시)?\\s*(?:해제|취소|빼)' + END).test(act)) type = 'unimportant';
+      else if (new RegExp('^(?:중요|중요해|별표)' + END).test(act)) type = 'important';
+      else if (new RegExp('^안전\\s*(?:업무|작업)?' + END).test(act)) type = 'safety';
       if (type && n > 0) return out({ type: type, n: n });
+      // 세부 작업: "3번 세부 1 완료" / "3번 세부작업 거푸집 확인" / "3번에 하위 작업으로 도면 검토 추가"
+      var SUB = '(?:세부|하위|서브|소)\\s*(?:작업|항목|업무)?';
+      var sd = act.match(new RegExp('^' + SUB + '\\s*' + NUM_SRC + '\\s*(?:번)?\\s*(?:을|를|은|는)?\\s*(.*)$'));
+      if (sd && n > 0) {
+        var sn = koNum(sd[1]), sa = sd[2].trim(), st = null;
+        if (new RegExp('^(?:완료\\s*)?(?:취소|되돌려|복구|해제)' + END).test(sa)) st = 'subundo';
+        else if (new RegExp('^(?:삭제|지워|빼|제거)' + END).test(sa)) st = 'subdel';
+        else if (new RegExp('^(?:완료|완요|끝|끝났|했어|했음|체크)' + END).test(sa)) st = 'subdone';
+        if (st && sn > 0) return out({ type: st, n: n, sub: sn });
+      }
+      if (n > 0 && new RegExp('^' + SUB + '\\s*(?:0\\s*(?:번)?\\s*)?(?:완료|취소|삭제|끝)').test(act)) {
+        return out({ type: 'unknown', error: '몇 번째 세부 작업인지 말해 주세요. 예: "' + n + '번 세부 1 완료"' });
+      }
+      var sa2 = act.match(new RegExp('^' + SUB + '\\s*(?:으로|로|에|:)?\\s*(?:추가)?\\s*[:,]?\\s*(.+?)\\s*(?:추가|추가해|추가해줘|넣어|넣어줘|적어줘)?$'));
+      if (sa2 && n > 0 && sa2[1].trim()) return out({ type: 'sub', n: n, text: sa2[1].trim() });
       // 수정: "3번 수정 거푸집 점검" / "3번 거푸집 점검으로 바꿔줘"
       var em = act.match(/^(?:내용\s*)?(?:수정|변경|고쳐|바꿔)\s*(?:줘|해줘|해)?\s*[:,]?\s*(.+)$/) ||
                act.match(/^(?:내용\s*)?(?:을|를)?\s*(.+?)\s*(?:으로|로)\s*(?:수정|변경|고쳐|바꿔|바꾸)(?:줘|\s*줘|해줘|해|주세요|기)?$/);
       if (em && n > 0 && em[1].trim()) return out({ type: 'edit', n: n, text: em[1].trim() });
-      if (!hadKeyword && n > 0 && !hangulNum) {
+      numLike = true;
+      if (!hadKeyword && n > 0 && !hangulNum && !fuzzy) {
         return out({ type: 'unknown', error: n + '번을 어떻게 할지 못 알아들었습니다. "' + n + '번 완료", "' + n + '번 취소", "' + n + '번 삭제", "' + n + '번 수정 (새 내용)"처럼 말해 주세요.' });
       }
     }
 
     // 날짜만 말했거나 "보여줘" → 그 날짜(또는 자재 목록)로 이동
     var SHOW = /^(목록|리스트|일정|할\s*일)?\s*(보여\s*줘|보여줘|보기|열어\s*줘|열어|가자|가|확인)?$/;
-    if ((s === '' || SHOW.test(s)) && (hadKeyword || date || list === 'mat')) {
+    if (!safety && !important && (s === '' || SHOW.test(s)) && (hadKeyword || date || list === 'mat')) {
       return out({ type: 'show' });
     }
 
@@ -141,10 +184,26 @@
     var text = s.replace(/\s*(?:을|를)?\s*(?:추가|추가해|추가해줘|추가해 줘|추가해주세요|넣어|넣어줘|넣어 줘|적어|적어줘|적어 줘|등록|등록해줘)\s*$/, '').trim();
     text = text.replace(/^(?:은|는|:)\s*/, '').trim();
     if (!text) return out({ type: 'unknown', error: '추가할 내용을 못 알아들었습니다. 예: "오늘 할일 자재 발주 확인", "자재 철근 D13 50본"' });
-    return out({ type: 'add', text: text });
+    return out({ type: 'add', text: text, numLike: numLike || undefined });
   }
 
-  var api = { parse: parse, dateKey: dateKey, keyToDate: keyToDate, addDays: addDays, koNum: koNum };
+  // 음성 인식 후보 여러 개 중 명령으로 알아들을 수 있는 것을 고른다
+  // 첫 후보가 가장 확실하다. 첫 후보가 못 알아들은 말이거나 '번호로 시작했는데 명령이 안 붙은 말'일 때만 다른 후보에서 번호 명령을 찾는다
+  var COMMANDS = { complete: 1, uncomplete: 1, delete: 1, edit: 1, safety: 1, unsafety: 1, important: 1, unimportant: 1, sub: 1, subdone: 1, subundo: 1, subdel: 1 };
+  function parseBest(alts, viewDate, today) {
+    alts = alts.filter(Boolean);
+    var first = parse(alts[0] || '', viewDate, today);
+    first.heard = alts[0] || '';
+    if (COMMANDS[first.type] || !(first.type === 'unknown' || first.numLike)) return first;
+    for (var i = 1; i < alts.length; i++) {
+      var c = parse(alts[i], viewDate, today);
+      c.heard = alts[i];
+      if (COMMANDS[c.type]) return c;
+    }
+    return first;
+  }
+
+  var api = { parse: parse, parseBest: parseBest, dateKey: dateKey, keyToDate: keyToDate, addDays: addDays, koNum: koNum };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VoiceParser = api;
 })(this);
