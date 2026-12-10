@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -160,6 +160,8 @@
   <input id="importFile" type="file" accept="application/json,.json" hidden>
   <p id="backupInfo" class="small"></p>
   <p class="small">백업 파일에는 할 일과 함께 용역 이름·전화번호도 들어갑니다. 보관에 주의해 주세요.</p>
+  <button id="updateBtn" class="menuItem">새 버전 받기 <span class="muted">(할 일은 그대로)</span></button>
+  <p class="small">앱 버전 <b id="appVer"></b></p>
   <div class="btnRow"><span class="grow"></span><button class="btn" data-close>닫기</button></div>
 </dialog>
 
@@ -201,8 +203,8 @@
   <div class="btnRow"><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>
 </dialog>
 
-<script src="parser.js?v=13"></script>
-<script src="weather.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="parser.js?v=14"></script>
+<script src="weather.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

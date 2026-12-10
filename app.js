@@ -56,6 +56,19 @@
   var undoSnap = null;
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
+  // ---------- 버전 / 새 버전 받기 ----------
+  var APP_VER = '14';
+  $('appVer').textContent = APP_VER;
+  if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
+  $('updateBtn').addEventListener('click', function () {
+    // 저장해 둔 앱 파일만 지우고 다시 받는다. 할 일(localStorage)은 건드리지 않음
+    var jobs = [];
+    if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+    if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+    show('새 버전을 받는 중…', false, false);
+    Promise.all(jobs).catch(function () {}).then(function () { location.replace(location.pathname + '?u=' + Date.now()); });
+  });
+
   // ---------- 날짜 표시 ----------
   function relName(k) {
     var diff = Math.round((P.keyToDate(k) - P.keyToDate(todayKey())) / 86400000);
@@ -921,7 +934,10 @@
   });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     var hadController = !!navigator.serviceWorker.controller, reloaded = false;
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { reg.update().catch(function () {}); }).catch(function () {});
+    var swReg = null;
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { swReg = reg; reg.update().catch(function () {}); }).catch(function () {});
+    // 앱으로 돌아올 때마다 새 버전 확인 (설치한 앱은 새로고침이 잘 안 되므로)
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && swReg) swReg.update().catch(function () {}); });
     // 새 버전이 올라오면 한 번만 새로고침해서 옛 파일과 섞이지 않게 한다
     var reloadWanted = false;
     function busy() { return !!(drag || listening || document.querySelector('dialog[open]') || $('textInput').value.trim()); }
