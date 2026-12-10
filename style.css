@@ -252,3 +252,9 @@ td:first-child { color: var(--accent-ink); font-weight: 600; width: 60%; }
 .sub .subchk::after { inset: -1px -8px; } /* 세로로 넓히면 아래 세부 작업과 겹침 */
 .grip { position: relative; }
 .grip::after { content: ''; position: absolute; inset: -5px 0; }
+
+/* 구분선 */
+.item.divider { align-items: center; padding-top: 3px; padding-bottom: 3px; background: var(--bg); }
+.divLine { flex: 1; height: 0; border-top: 2px solid #bdb7a8; margin: 0 4px; }
+.divDel { width: 26px; height: 22px; color: var(--muted); font-size: 12px; flex: none; }
+.divDel:active { color: var(--accent); }

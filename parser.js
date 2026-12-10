@@ -97,6 +97,8 @@
     var s = String(input || '').replace(/[​]/g, '').replace(/\s+/g, ' ').trim();
     s = s.replace(/[.,!?~。]+$/g, '').trim();
     if (!s) return { type: 'unknown', error: '아무 말도 들리지 않았습니다.' };
+    // '구분선' 한 단어만 입력하면 목록에 옮길 수 있는 구분선을 넣는다
+    if (/^(?:구분\s*선|-{3,}|—+|―+)$/.test(s)) return { type: 'divider', date: viewDate };
 
     var date = null, hadKeyword = false, safety = false, important = false, list = null, crewWord = '', r;
     function eatDate() { if (!date && (r = takeDate(s, today))) { date = r.date; s = r.rest.replace(LEAD_PARTICLE, '').trim(); return true; } return false; }

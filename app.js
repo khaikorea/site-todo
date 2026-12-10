@@ -23,8 +23,9 @@
     var fin = items.filter(function (i) { return i.done; }).sort(function (a, b) {
       return doneNewestFirst ? (b.doneAt || 0) - (a.doneAt || 0) : (a.doneAt || 0) - (b.doneAt || 0);
     });
-    open.forEach(function (it, i) { it.order = i + 1; it.n = i + 1; });
-    fin.forEach(function (it, i) { it.n = open.length + i + 1; });
+    var k = 0;
+    open.forEach(function (it, i) { it.order = i + 1; it.n = it.div ? 0 : ++k; });
+    fin.forEach(function (it, i) { it.n = k + i + 1; });
   }
   function renumberAll() {
     Object.keys(state.days).forEach(function (k) { if (state.days[k].items) renumber(state.days[k].items, false); });
@@ -44,8 +45,9 @@
   var tab = 'todo';
 
   function day(k) { var d = state.days[k] || (state.days[k] = { items: [] }); if (!d.items) d.items = []; return d; }
-  function cleanup(k) { var d = state.days[k]; if (d && !d.items.length && !(d.crew && d.crew.length)) delete state.days[k]; }
-  function nextNum(items) { return items.filter(function (i) { return !i.done; }).length + 1; } // 새 항목은 남은 일 맨 끝
+  function cleanup(k) { var d = state.days[k]; if (d && d.items.every(function (i) { return i.div; }) && !(d.crew && d.crew.length)) delete state.days[k]; } // 구분선만 남은 날도 정리
+  function isTask(i) { return !i.div; } // 구분선이 아닌 진짜 할 일
+  function nextNum(items) { return items.filter(function (i) { return !i.done && !i.div; }).length + 1; } // 새 항목은 남은 일 맨 끝
   function nextOrder(items) { return items.reduce(function (m, it) { return Math.max(m, ord(it)); }, 0) + 1; }
   function ord(it) { return typeof it.order === 'number' ? it.order : it.n; }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -57,7 +59,7 @@
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '18';
+  var APP_VER = '19';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -108,9 +110,9 @@
     $('tabMat').classList.toggle('on', tab === 'mat');
     $('todoView').hidden = tab !== 'todo';
     $('matView').hidden = tab !== 'mat';
-    var pendMat = state.mat.items.filter(function (i) { return !i.done; }).length;
+    var pendMat = state.mat.items.filter(function (i) { return !i.done && !i.div; }).length;
     $('matBadge').textContent = pendMat || '';
-    var pendToday = listItems('todo', viewDate).filter(function (i) { return !i.done; }).length;
+    var pendToday = listItems('todo', viewDate).filter(function (i) { return !i.done && !i.div; }).length;
     $('todoBadge').textContent = pendToday || '';
     $('textInput').placeholder = tab === 'mat' ? '자재 입력 또는 🎤 (예: 철근 D13 50본)' : '입력하거나 🎤로 말하기';
 
@@ -127,7 +129,7 @@
       var done = items.filter(function (i) { return i.done; }).sort(function (a, b) { return (a.doneAt || 0) - (b.doneAt || 0); });
       fill($('todoList'), todo, 'todo');
       fill($('doneList'), collapsed.done ? [] : done, 'todo');
-      $('todoEmpty').hidden = todo.length > 0;
+      $('todoEmpty').hidden = todo.filter(isTask).length > 0;
       $('doneToggle').hidden = !done.length;
       $('doneCount').textContent = done.length;
       $('doneToggle').classList.toggle('closed', !!collapsed.done);
@@ -139,9 +141,10 @@
       var fin = m.filter(function (i) { return i.done; }).sort(function (a, b) { return (b.doneAt || 0) - (a.doneAt || 0); });
       fill($('matList'), pend, 'mat');
       fill($('matDoneList'), collapsed.mat ? [] : fin, 'mat');
-      $('matCount').textContent = pend.length ? pend.length + '개' : '';
-      $('matEmpty').hidden = pend.length > 0;
-      $('shareMat').hidden = !pend.length;
+      var pendN = pend.filter(isTask).length;
+      $('matCount').textContent = pendN ? pendN + '개' : '';
+      $('matEmpty').hidden = pend.filter(isTask).length > 0;
+      $('shareMat').hidden = !pendN;
       $('matDoneToggle').hidden = !fin.length;
       $('matDoneCount').textContent = fin.length;
       $('matDoneToggle').classList.toggle('closed', !!collapsed.mat);
@@ -152,10 +155,29 @@
   $('doneToggle').addEventListener('click', function () { toggleSection('done'); });
   $('matDoneToggle').addEventListener('click', function () { toggleSection('mat'); });
 
+  // 구분선 줄: 손잡이로 옮기고 ✕로 지운다
+  function dividerRow(it, list) {
+    var li = el('li', 'item divider' + (it.id === flashId ? ' flash' : ''));
+    li.dataset.id = it.id;
+    var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '구분선 끌어서 옮기기');
+    grip.addEventListener('pointerdown', function (e) { startDrag(e, li, it, list); });
+    var line = el('span', 'divLine');
+    var del = el('button', 'divDel', '✕'); del.setAttribute('aria-label', '구분선 지우기');
+    del.addEventListener('click', function () {
+      snapshot();
+      var arr = listItems(list, viewDate), i = arr.indexOf(it);
+      if (i >= 0) arr.splice(i, 1);
+      if (list === 'todo') cleanup(viewDate);
+      save(); render(); show('구분선을 지웠습니다.', false, true);
+    });
+    li.appendChild(grip); li.appendChild(line); li.appendChild(del);
+    return li;
+  }
   function fill(ul, items, list) {
     ul.textContent = '';
     var tk = todayKey();
     items.forEach(function (it) {
+      if (it.div) { ul.appendChild(dividerRow(it, list)); return; }
       var li = el('li', 'item' + (it.important ? ' imp' : '') + (it.id === flashId ? ' flash' : ''));
       li.dataset.id = it.id;
       var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '끌어서 옮기기');
@@ -301,7 +323,7 @@
   function pendingBefore(tk) {
     var out = [];
     Object.keys(state.days).forEach(function (k) {
-      if (k < tk) state.days[k].items.forEach(function (it) { if (!it.done) out.push({ k: k, it: it }); });
+      if (k < tk) state.days[k].items.forEach(function (it) { if (!it.done && !it.div) out.push({ k: k, it: it }); });
     });
     return out;
   }
@@ -309,7 +331,7 @@
     var b = $('carryBanner'), n = 0, label, from;
     if (viewDate === tk) { n = pendingBefore(tk).length; from = 'all'; label = '지난 날 못 끝낸 일 ' + n + '개'; }
     else if (viewDate < tk) {
-      n = listItems('todo', viewDate).filter(function (i) { return !i.done; }).length;
+      n = listItems('todo', viewDate).filter(function (i) { return !i.done && !i.div; }).length;
       from = viewDate; label = '이 날 못 끝낸 일 ' + n + '개';
     }
     if (!n) { b.hidden = true; return; }
@@ -429,7 +451,7 @@
       var oldN = d.it.n;
       moveItem(d.it, viewDate, d.over);
       save(); render();
-      show('↪ ' + oldN + '번을 ' + shortName(d.over) + '로 옮겼습니다 (' + d.it.n + '번).', false, true);
+      show(d.it.div ? '↪ 구분선을 ' + shortName(d.over) + '로 옮겼습니다.' : '↪ ' + oldN + '번을 ' + shortName(d.over) + '로 옮겼습니다 (' + d.it.n + '번).', false, true);
       return;
     }
     var ids = Array.prototype.map.call(d.ul.children, function (x) { return x.dataset.id; });
@@ -453,6 +475,15 @@
       if (list === 'todo') viewDate = cmd.date;
       render();
       show((list === 'mat' ? '자재 신청 목록' : shortName(cmd.date) + ' 목록') + '을 엽니다.', false, false, heard);
+      return;
+    }
+    if (cmd.type === 'divider') {
+      snapshot();
+      var dv = { id: uid(), div: true, text: '', done: false, createdAt: Date.now(), n: 0 };
+      var arr = tab === 'mat' ? state.mat.items : day(viewDate).items;
+      dv.order = nextOrder(arr.filter(function (i) { return !i.done; }));
+      arr.push(dv); save(); flashId = dv.id; render();
+      show('― 구분선을 맨 아래에 넣었습니다. ⠿를 잡고 원하는 곳으로 옮기세요.', false, true, heard);
       return;
     }
     if (cmd.type === 'add') {
@@ -770,7 +801,7 @@
 
   // 자재 목록 보내기 (카톡·문자 등으로 공유, 안 되면 복사)
   $('shareMat').addEventListener('click', function () {
-    var pend = state.mat.items.filter(function (i) { return !i.done; }).sort(function (a, b) { return ord(a) - ord(b); });
+    var pend = state.mat.items.filter(function (i) { return !i.done && !i.div; }).sort(function (a, b) { return ord(a) - ord(b); });
     var lines = ['[자재 구매 신청] ' + longLabel(todayKey())];
     pend.forEach(function (i, idx) {
       lines.push((idx + 1) + '. ' + (i.important ? '[중요] ' : '') + i.text + (i.needBy ? ' (' + shortDate(i.needBy) + '까지)' : ''));
