@@ -100,7 +100,7 @@ body.mat .wx { display: none; }
 .body { flex: 1; min-width: 0; cursor: pointer; }
 .line1 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
 .no { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 14px; }
-.t { word-break: break-word; }
+.t { word-break: break-word; flex: 1 1 0; min-width: 7em; } /* 긴 글도 번호 옆에서 줄바꿈 */
 .done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: #c9c5ba; }
 .tag { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; padding: 1px 6px 1px 4px; border-radius: 6px; align-self: center; }
 .tag svg { width: 12px; height: 12px; }
