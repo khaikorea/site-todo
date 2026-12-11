@@ -264,7 +264,6 @@ td:first-child { color: var(--accent-ink); font-weight: 600; width: 60%; }
 .laterHint { font-weight: 500; font-size: 12px; }
 .laterList { background: var(--sunk); border-style: dashed; }
 .item.later { background: transparent; }
-.item.later .dot { width: 14px; text-align: center; color: var(--muted); font-size: 18px; line-height: 20px; flex: none; }
 .laterBtn { color: var(--muted); border-color: var(--line2); background: var(--surface); }
 /* 안전 용역 (그 날만) */
 .crew a.safe { border-color: var(--safe); background: var(--safe-soft); }

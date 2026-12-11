@@ -63,7 +63,7 @@
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '20';
+  var APP_VER = '21';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -167,7 +167,8 @@
       li.dataset.id = it.id;
       var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '끌어서 옮기기');
       grip.addEventListener('pointerdown', function (e) { startDrag(e, li, it, 'later'); });
-      var dot = el('span', 'dot', '•'); dot.setAttribute('aria-hidden', 'true');
+      var chk = el('button', 'chk'); chk.appendChild(svg('i-check')); chk.setAttribute('aria-label', it.text + ' 완료');
+      chk.addEventListener('click', function () { completeLater(it); });
       var body = el('div', 'body'), l1 = el('div', 'line1');
       if (it.important) { var st = el('span', 'tag star'); st.appendChild(svg('i-star')); st.setAttribute('aria-label', '중요'); l1.appendChild(st); }
       l1.appendChild(el('span', 't', it.text));
@@ -177,9 +178,17 @@
       body.appendChild(l1);
       if (it.memo) body.appendChild(el('div', 'memo', it.memo));
       body.addEventListener('click', function () { openEdit('later', it); });
-      li.append(grip, dot, body);
+      li.append(grip, chk, body);
       ul.appendChild(li);
     });
+  }
+  // 나중에 할 일 체크 → 오늘 완료 목록으로 (완료 작업 정리에도 들어감)
+  function completeLater(it) {
+    snapshot();
+    var tk = todayKey(), c = fromLater(it, tk);
+    c.done = true; c.doneAt = Date.now();
+    save(); flashId = c.id; render();
+    show('✔ 나중에 할 일 완료: ' + c.text + (viewDate === tk ? ' (오늘 완료 목록에 기록)' : ' (오늘 날짜 완료 목록에 기록)'), false, true);
   }
   // 할 일 → 나중에 할 일 (번호 목록에서 빠짐)
   function toLater(it, fromDate) {
@@ -777,9 +786,7 @@
     keys.forEach(function (dk) {
       var d = state.days[dk], dt = P.keyToDate(dk);
       out.push(dt.getFullYear() + '.' + (dt.getMonth() + 1) + '.' + dt.getDate() + ' (' + DOW[dt.getDay()] + ')');
-      var gen = d.crew.filter(function (c) { return !c.safe; }), sft = d.crew.filter(function (c) { return c.safe; });
-      if (gen.length) out.push('용역: ' + gen.map(function (c) { return c.name; }).join(', '));
-      if (sft.length) out.push('안전 용역: ' + sft.map(function (c) { return c.name; }).join(', '));
+      out.push('용역: ' + d.crew.map(function (c) { return c.name + (c.safe ? '(안전)' : ''); }).join(', '));
       var done = d.items.filter(function (i) { return i.done; }).sort(function (a, b) { return (a.doneAt || 0) - (b.doneAt || 0); });
       if (!done.length) out.push('- (완료 작업 없음)');
       done.forEach(function (i) {
@@ -789,7 +796,15 @@
       doneTotal += done.length;
       out.push('');
     });
-    $('reportText').value = out.length ? out.join('\n').trim() : '이 기간에 용역이 출역한 날이 없습니다.\n(날짜 아래 "+ 출역 용역"에서 기록하면 여기 모입니다.)';
+    // 맨 위: 달마다 안전 용역 수 (그 날 안전으로 표시된 사람을 날짜마다 1명씩 센 연인원)
+    var months = {}, mkeys = [];
+    if (range === 'all') keys.forEach(function (dk) { var m = dk.slice(0, 7); if (!months[m]) { months[m] = 0; mkeys.push(m); } });
+    else for (var mk = from.slice(0, 7); mk <= to.slice(0, 7); mk = P.addDays(mk + '-01', 32).slice(0, 7)) { months[mk] = 0; mkeys.push(mk); }
+    keys.forEach(function (dk) { var m = dk.slice(0, 7); if (m in months) months[m] += d0(dk); });
+    function d0(dk) { return state.days[dk].crew.filter(function (c) { return c.safe; }).length; }
+    var head = mkeys.map(function (m) { return (+m.slice(0, 4)) + '년 ' + (+m.slice(5, 7)) + '월 안전용역 수: ' + months[m] + '명'; });
+    if (head.length) out = head.concat(['']).concat(out);
+    $('reportText').value = keys.length ? out.join('\n').trim() : (head.length ? head.join('\n') + '\n\n' : '') + '이 기간에 용역이 출역한 날이 없습니다.\n(날짜 아래 "+ 출역 용역"에서 기록하면 여기 모입니다.)';
     $('reportInfo').textContent = keys.length ? keys.length + '일 · 완료 ' + doneTotal + '건' : '';
   }
   $('reportBtn').addEventListener('click', function () { buildReport(); openDlg('reportDlg'); $('reportText').scrollTop = 0; });
