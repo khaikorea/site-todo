@@ -123,6 +123,22 @@ t('3번 내일 목록에 추가', { type: 'copynext', n: 3 });
 t('3번 내일도 추가', { type: 'copynext', n: 3 });
 t('삼번 내일에 추가해줘', { type: 'copynext', n: 3 });
 t('내일 할일 3번 도면 추가', { type: 'add' });
+t('나중에 할일 창고 정리', { type: 'add', list: 'later', text: '창고 정리' });
+t('나중 할일: 안전업무 소화기 점검', { type: 'add', list: 'later', text: '소화기 점검', safety: true });
+t('나중에 할일', { type: 'unknown' });
+t('3번 나중에', { type: 'later', n: 3 });
+t('3번 나중에 할일로', { type: 'later', n: 3 });
+t('삼번 나중에 할일로 옮겨줘', { type: 'later', n: 3 });
+t('3번 나중으로 미뤄', { type: 'later', n: 3 });
+t('나중에 청소', { type: 'add', text: '나중에 청소' });
+{ const c = parse('안전용역 김철수 박영희', VIEW, TODAY); if (c.type !== 'crew' || c.safe !== true || c.names.join() !== '김철수,박영희') { fail++; console.log('FAIL 안전용역', c); } }
+{ const c = parse('오늘 안전 용역 김철수', VIEW, TODAY); if (c.type !== 'crew' || c.safe !== true) { fail++; console.log('FAIL 안전 용역', c); } }
+{ const c = parse('용역 김철수', VIEW, TODAY); if (c.type !== 'crew' || c.safe) { fail++; console.log('FAIL 일반 용역', c); } }
+t('용역 김철수 안전', { type: 'add' });
+t('안전 용역 교육', { type: 'add' });
+t('내일 나중에 할일 청소', { type: 'add', list: 'later', text: '청소' });
+t('나중에 할 일 목록 보여줘', { type: 'show', laterShow: true });
+t('나중에 할일 보기', { type: 'show' });
 t('구분선', { type: 'divider' });
 t('구분 선', { type: 'divider' });
 t('구분선.', { type: 'divider' });

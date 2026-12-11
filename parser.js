@@ -88,10 +88,26 @@
   var MAT = /^(자재\s*구매\s*신청|자재\s*신청|자재\s*구매|구매\s*신청|자재|구매)\s*(목록|리스트)?\s*(은|는|에|:)?(?=\s|$)\s*/;
   var SAFETY = /^(\[안전\]|안전\s*업무|안전\s*작업)\s*(로|으로|:)?(?=\s|$)\s*/;
   var IMPORTANT = /^(\[중요\]|중요\s*업무|중요\s*작업|중요한\s*일|중요)\s*(로|으로|:)?(?=\s|$)\s*/;
-  var CREW = /^(용역|출역|인부)\s*(은|는|:|명단)?(?=\s|$)\s*/;
+  var CREW = /^(안전\s*용역|용역|출역|인부)\s*(은|는|:|명단)?(?=\s|$)\s*/;
+  // '나중에 할일 …' → 번호 없이 매일 아래에 붙는 목록
+  var LATER = /^(나중에\s*할\s*일|나중\s*할\s*일)\s*(은|는|에|:|로|으로)?(?=\s|$)\s*/;
   var LEAD_PARTICLE = /^\s*(?:(?:의|에는|에도|에)(?=\s|할\s*일|해야|투두|자재|구매|안전|중요|용역|출역))?\s*/;
   // 음성 인식이 '번'을 '본·분·뻔'으로, '일번'을 '일본'으로 받아쓰는 경우까지 받는다
   var BEON = '(번|본|분|뻔|벌)';
+
+  function laterCmd(s, viewDate) {
+    var lt = s.replace(LATER, '').replace(/\s*(?:을|를)?\s*(?:추가|추가해|추가해줘|넣어|넣어줘|적어|적어줘|등록)\s*$/, '').trim();
+    if (/^(?:목록|리스트)?\s*(?:보여\s*줘|보여|보기|열어\s*줘|열어|확인)?$/.test(lt) && lt) return { type: 'show', list: 'todo', date: viewDate, dateSaid: null, laterShow: true };
+    var lsafe = false, limp = false;
+    for (var lg = 0; lg < 2; lg++) {
+      if (!lsafe && SAFETY.test(lt)) { lsafe = true; lt = lt.replace(SAFETY, '').trim(); }
+      if (!limp && IMPORTANT.test(lt)) { limp = true; lt = lt.replace(IMPORTANT, '').trim(); }
+    }
+    if (!lt) return { type: 'unknown', error: '나중에 할 일 내용을 같이 말해 주세요. 예: "나중에 할일 창고 정리"' };
+    var lo = { type: 'add', list: 'later', text: lt, date: viewDate, dateSaid: null };
+    if (lsafe) lo.safety = true; if (limp) lo.important = true;
+    return lo;
+  }
 
   function parse(input, viewDate, today) {
     var s = String(input || '').replace(/[​]/g, '').replace(/\s+/g, ' ').trim();
@@ -100,6 +116,7 @@
     // '구분선' 한 단어만 입력하면 목록에 옮길 수 있는 구분선을 넣는다
     if (/^(?:구분\s*선|-{3,}|—+|―+)$/.test(s)) return { type: 'divider', date: viewDate };
 
+    if (LATER.test(s)) return laterCmd(s, viewDate);
     var date = null, hadKeyword = false, safety = false, important = false, list = null, crewWord = '', r;
     function eatDate() { if (!date && (r = takeDate(s, today))) { date = r.date; s = r.rest.replace(LEAD_PARTICLE, '').trim(); return true; } return false; }
     // 날짜·"할일"·"안전업무"·"자재"·"용역" 머리말은 순서에 상관없이 떼어 낸다
@@ -112,6 +129,7 @@
       if (!list && CREW.test(s)) { list = 'crew'; crewWord = s.match(CREW)[0]; s = s.replace(CREW, '').trim(); hit = true; }
       if (!hit) break;
     }
+    if (!list && LATER.test(s)) return laterCmd(s, viewDate); // "내일 나중에 할일 …"도 나중에 할 일
     var target = date || viewDate;
     function out(o) { o.list = list === 'crew' ? null : list; o.dateSaid = date; if (!o.date) o.date = target; if (safety) o.safety = true; if (important) o.important = true; return o; }
 
@@ -124,9 +142,9 @@
         var y = x.replace(/(하고|이랑|랑|와|과|씨|님)$/, '');   // 끝에 붙은 조사·호칭만 뗌
         return y.length >= 2 ? y : x;
       });
-      var NOT_NAME = /확인|연락|요청|단가|인원|업체|추가|계약|투입|정산|명단|관리|배치|전화|일정|비용|교육|현황|작업|청소|정리|\d/;
+      var NOT_NAME = /안전|확인|연락|요청|단가|인원|업체|추가|계약|투입|정산|명단|관리|배치|전화|일정|비용|교육|현황|작업|청소|정리|\d/;
       var nameLike = toks.length && toks.every(function (x) { return /^[가-힣]{2,4}$/.test(x) && !NOT_NAME.test(x); });
-      if (nameLike) return out({ type: 'crew', names: toks.slice(0, 6) });
+      if (nameLike) { var co = out({ type: 'crew', names: toks.slice(0, 6) }); if (/^안전/.test(crewWord)) co.safe = true; return co; }
       // 이름이 아니면 '용역 단가 확인' 같은 할 일로 본다
       s = (crewWord.trim() + ' ' + s).trim(); list = null;
     }
@@ -151,6 +169,7 @@
       else if (new RegExp('^(?:중요|중요해|별표)' + END).test(act)) type = 'important';
       else if (new RegExp('^안전\\s*(?:업무|작업)?' + END).test(act)) type = 'safety';
       else if (new RegExp('^(?:내일|다음\\s*날)\\s*(?:목록|할\\s*일)?\\s*(?:에|로|으로)?\\s*(?:도)?\\s*(?:추가|복사|넣어|넣기|이어서|계속)' + END).test(act)) type = 'copynext';
+      else if (new RegExp('^나중에?\\s*(?:할\\s*일)?\\s*(?:로|으로|에)?\\s*(?:옮겨|옮기기|이동|넣어|보내|빼|미뤄|미루기|추가)?' + END).test(act) && /^나중/.test(act)) type = 'later';
       if (type && n > 0) return out({ type: type, n: n });
       // 세부 작업: "3번 세부 1 완료" / "3번 세부작업 거푸집 확인" / "3번에 하위 작업으로 도면 검토 추가"
       var SUB = '(?:세부|하위|서브|소)\\s*(?:작업|항목|업무)?';
@@ -192,7 +211,7 @@
 
   // 음성 인식 후보 여러 개 중 명령으로 알아들을 수 있는 것을 고른다
   // 첫 후보가 가장 확실하다. 첫 후보가 못 알아들은 말이거나 '번호로 시작했는데 명령이 안 붙은 말'일 때만 다른 후보에서 번호 명령을 찾는다
-  var COMMANDS = { complete: 1, uncomplete: 1, delete: 1, edit: 1, safety: 1, unsafety: 1, important: 1, unimportant: 1, sub: 1, subdone: 1, subundo: 1, subdel: 1, copynext: 1 };
+  var COMMANDS = { complete: 1, uncomplete: 1, delete: 1, edit: 1, safety: 1, unsafety: 1, important: 1, unimportant: 1, sub: 1, subdone: 1, subundo: 1, subdel: 1, copynext: 1, later: 1 };
   function parseBest(alts, viewDate, today) {
     alts = alts.filter(Boolean);
     var first = parse(alts[0] || '', viewDate, today);

@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -65,6 +65,10 @@
     <div id="carryBanner" class="banner" hidden></div>
     <ul id="todoList" class="list"></ul>
     <p id="todoEmpty" class="empty">할 일이 없습니다. 🎤를 누르고 "오늘 할일 …"처럼 말해 보세요.</p>
+    <section id="laterWrap" class="laterWrap" hidden>
+      <div class="laterHead">나중에 할 일 <span id="laterCount" class="muted"></span><span class="muted laterHint">· 매일 보임</span></div>
+      <ul id="laterList" class="list laterList"></ul>
+    </section>
     <button id="doneToggle" class="sectionToggle" hidden>완료 <span id="doneCount"></span><span class="chev">▾</span></button>
     <ul id="doneList" class="list done"></ul>
   </div>
@@ -108,6 +112,7 @@
   <label class="fld">메모 <span class="muted">규격·수량·업체·위치</span><textarea id="editMemo" rows="2"></textarea></label>
   <label class="fld"><span id="editDateLabel">날짜</span><input id="editDate" type="date"></label>
   <button id="editNext" class="btn nextBtn" type="button">내일 목록에 추가</button>
+  <button id="editLater" class="btn nextBtn laterBtn" type="button">나중에 할 일로</button>
   <div class="btnRow">
     <button id="editDelete" class="btn danger">삭제</button>
     <span class="grow"></span>
@@ -118,7 +123,7 @@
 
 <dialog id="crewDlg" class="sheet">
   <h3 id="crewTitle">출역 용역</h3>
-  <p class="small">최대 6명. 전화번호를 넣으면 이름을 눌러 바로 전화할 수 있습니다.</p>
+  <p class="small">최대 6명. 전화번호를 넣으면 이름을 눌러 바로 전화할 수 있습니다. <b>안전</b>을 누르면 이 날만 안전 용역으로 표시됩니다.</p>
   <div id="crewRows" class="crewRows"></div>
   <div id="crewRecentWrap" class="recentWrap">
     <div class="recentHead"><span>최근 출역 용역 <span class="muted">· 누르면 빈 칸에 들어갑니다</span></span><button id="crewClear" class="linkBtn" type="button">전화번호 지우기</button></div>
@@ -190,6 +195,9 @@
     <tr><td>"3번 세부 도면 검토"</td><td>3번에 세부 작업 추가</td></tr>
     <tr><td>"3번 세부 1 완료" (+ 취소·삭제)</td><td>세부 작업 체크</td></tr>
     <tr><td>"오늘 용역 김철수 박영희"</td><td>출역 용역 기록</td></tr>
+    <tr><td>"안전용역 김철수"</td><td>그 날만 안전 용역으로 기록·표시</td></tr>
+    <tr><td>"나중에 할일 창고 정리"</td><td>번호 없이 매일 목록 아래에 고정</td></tr>
+    <tr><td>"3번 나중에"</td><td>3번을 나중에 할 일로 옮기기 (글자를 눌러 다시 오늘로)</td></tr>
     <tr><td>"자재 철근 D13 50본", "자재 3번 완료"</td><td>자재 신청 목록</td></tr>
     <tr><td>"내일", "어제 보여줘"</td><td>그 날짜로 이동</td></tr>
   </table>
@@ -204,8 +212,8 @@
   <div class="btnRow"><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>
 </dialog>
 
-<script src="parser.js?v=19"></script>
-<script src="weather.js?v=19"></script>
-<script src="app.js?v=19"></script>
+<script src="parser.js?v=20"></script>
+<script src="weather.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

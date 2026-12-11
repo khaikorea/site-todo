@@ -7,13 +7,16 @@
   var MAX_CREW = 6;
 
   // ---------- 저장 ----------
-  // state = { days: {'YYYY-MM-DD': {items:[...], crew:[{name,phone}]}}, mat: {items:[...]}, contacts: {이름: 전화}, lastBackup, kmaKey }
+  // state = { days: {'YYYY-MM-DD': {items:[...], crew:[{name,phone,safe?}]}}, mat: {items:[...]}, later: {items:[...]}, contacts: {이름: 전화}, lastBackup, kmaKey }
+  // crew.safe = 그 날만 안전 용역 (회계 구분용, 다른 날로 따라가지 않음)
+  // later = 나중에 할 일: 번호 없이 매일 할 일 목록 아래에 고정
   // item  = { id, n(고정 번호), order(순서), text, memo?, done, doneAt?, createdAt, important?, safety?, needBy?(자재) }
   function load() {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(STORE)); } catch (e) { /* 손상되면 새로 시작 */ }
     if (!s || typeof s.days !== 'object' || s.days === null) s = { days: {}, lastBackup: null };
     if (!s.mat || !Array.isArray(s.mat.items)) s.mat = { items: [] };
+    if (!s.later || !Array.isArray(s.later.items)) s.later = { items: [] };
     if (!s.contacts || typeof s.contacts !== 'object') s.contacts = {};
     return s;
   }
@@ -30,6 +33,7 @@
   function renumberAll() {
     Object.keys(state.days).forEach(function (k) { if (state.days[k].items) renumber(state.days[k].items, false); });
     renumber(state.mat.items, true);
+    state.later.items.sort(function (a, b) { return (a.order || 0) - (b.order || 0); }).forEach(function (it, i) { it.order = i + 1; delete it.n; });
   }
   var state = load();
   renumberAll();
@@ -51,15 +55,15 @@
   function nextOrder(items) { return items.reduce(function (m, it) { return Math.max(m, ord(it)); }, 0) + 1; }
   function ord(it) { return typeof it.order === 'number' ? it.order : it.n; }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-  function listItems(list, date) { return list === 'mat' ? state.mat.items : (state.days[date] ? state.days[date].items : []); }
+  function listItems(list, date) { return list === 'mat' ? state.mat.items : list === 'later' ? state.later.items : (state.days[date] ? state.days[date].items : []); }
   function findById(list, date, id) { return listItems(list, date).filter(function (i) { return i.id === id; })[0]; }
 
   // ---------- 되돌리기 ----------
   var undoSnap = null;
-  function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, contacts: state.contacts }), view: viewDate, tab: tab }; }
+  function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '19';
+  var APP_VER = '20';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -130,6 +134,7 @@
       fill($('todoList'), todo, 'todo');
       fill($('doneList'), collapsed.done ? [] : done, 'todo');
       $('todoEmpty').hidden = todo.filter(isTask).length > 0;
+      renderLater();
       $('doneToggle').hidden = !done.length;
       $('doneCount').textContent = done.length;
       $('doneToggle').classList.toggle('closed', !!collapsed.done);
@@ -150,6 +155,56 @@
       $('matDoneToggle').classList.toggle('closed', !!collapsed.mat);
     }
     flashId = null;
+  }
+  // 나중에 할 일: 번호 없이 점(•)으로, 어느 날을 보든 할 일 아래에 고정
+  function renderLater() {
+    var ul = $('laterList'); ul.textContent = '';
+    var items = state.later.items.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+    $('laterWrap').hidden = !items.length;
+    $('laterCount').textContent = items.length;
+    items.forEach(function (it) {
+      var li = el('li', 'item later' + (it.important ? ' imp' : '') + (it.id === flashId ? ' flash' : ''));
+      li.dataset.id = it.id;
+      var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '끌어서 옮기기');
+      grip.addEventListener('pointerdown', function (e) { startDrag(e, li, it, 'later'); });
+      var dot = el('span', 'dot', '•'); dot.setAttribute('aria-hidden', 'true');
+      var body = el('div', 'body'), l1 = el('div', 'line1');
+      if (it.important) { var st = el('span', 'tag star'); st.appendChild(svg('i-star')); st.setAttribute('aria-label', '중요'); l1.appendChild(st); }
+      l1.appendChild(el('span', 't', it.text));
+      if (it.safety) { var sf = el('span', 'tag safe'); sf.appendChild(svg('i-shield')); sf.appendChild(document.createTextNode('안전')); l1.appendChild(sf); }
+      var subs = it.subs || [];
+      if (subs.length) l1.appendChild(el('span', 'subcnt', subs.filter(function (x) { return x.done; }).length + '/' + subs.length));
+      body.appendChild(l1);
+      if (it.memo) body.appendChild(el('div', 'memo', it.memo));
+      body.addEventListener('click', function () { openEdit('later', it); });
+      li.append(grip, dot, body);
+      ul.appendChild(li);
+    });
+  }
+  // 할 일 → 나중에 할 일 (번호 목록에서 빠짐)
+  function toLater(it, fromDate) {
+    var src = state.days[fromDate];
+    if (src) { src.items = src.items.filter(function (i) { return i !== it; }); cleanup(fromDate); }
+    var c = { id: it.id, text: it.text, createdAt: it.createdAt || Date.now(), order: state.later.items.length + 1 };
+    if (it.memo) c.memo = it.memo;
+    if (it.important) c.important = true;
+    if (it.safety) c.safety = true;
+    if (it.subs && it.subs.length) c.subs = it.subs.map(function (x) { return { text: x.text, done: !!x.done }; });
+    state.later.items.push(c);
+    return c;
+  }
+  // 나중에 할 일 → 그 날 할 일 (남은 일 맨 끝에 번호를 받음)
+  function fromLater(it, toDate) {
+    state.later.items = state.later.items.filter(function (i) { return i !== it; });
+    var dst = day(toDate);
+    var c = { id: it.id, text: it.text, done: false, createdAt: it.createdAt || Date.now() };
+    if (it.memo) c.memo = it.memo;
+    if (it.important) c.important = true;
+    if (it.safety) c.safety = true;
+    if (it.subs && it.subs.length) c.subs = it.subs;
+    c.n = nextNum(dst.items); c.order = nextOrder(dst.items.filter(function (i) { return !i.done; }));
+    dst.items.push(c);
+    return c;
   }
   function toggleSection(key) { collapsed[key] = !collapsed[key]; localStorage.setItem('voiceTodo.collapsed', JSON.stringify(collapsed)); render(); }
   $('doneToggle').addEventListener('click', function () { toggleSection('done'); });
@@ -225,8 +280,9 @@
     var crew = (state.days[viewDate] && state.days[viewDate].crew) || [];
     row.appendChild(el('span', 'lbl', '용역'));
     crew.forEach(function (c) {
-      var a = el('a', c.phone ? '' : 'nophone');
+      var a = el('a', (c.phone ? '' : 'nophone') + (c.safe ? ' safe' : ''));
       a.appendChild(svg('i-phone')); a.appendChild(document.createTextNode(c.name));
+      if (c.safe) a.appendChild(el('span', 'stag', '안전'));
       if (c.phone) { a.href = 'tel:' + c.phone.replace(/[^\d+]/g, ''); a.setAttribute('aria-label', c.name + '에게 전화'); }
       else { a.href = '#'; a.addEventListener('click', function (e) { e.preventDefault(); openCrew(); }); }
       row.appendChild(a);
@@ -245,7 +301,10 @@
       var nm = el('input'); nm.placeholder = '이름'; nm.value = c.name || ''; nm.dataset.k = 'name';
       var ph = el('input'); ph.type = 'tel'; ph.placeholder = '전화번호'; ph.value = c.phone || ''; ph.dataset.k = 'phone';
       nm.addEventListener('change', (function (n, p) { return function () { if (!p.value && state.contacts[n.value.trim()]) p.value = state.contacts[n.value.trim()]; }; })(nm, ph));
-      box.append(el('span', null, i + 1), nm, ph);
+      var sf = el('button', 'crewSafe', '안전'); sf.type = 'button'; setPressed(sf, !!c.safe);
+      sf.setAttribute('aria-label', (i + 1) + '번째 용역 안전 용역 표시');
+      sf.addEventListener('click', (function (b) { return function () { setPressed(b, !isPressed(b)); }; })(sf));
+      box.append(el('span', null, i + 1), nm, ph, sf);
     }
     renderRecent();
     openDlg('crewDlg');
@@ -285,7 +344,8 @@
   function putCrew(name, phone) {
     var ins = crewInputs();
     for (var i = 0; i < ins.length; i += 2) if (ins[i].value.trim() === name) return;
-    for (var j = 0; j < ins.length; j += 2) if (!ins[j].value.trim()) { ins[j].value = name; ins[j + 1].value = phone || ''; return; }
+    var sfs = $('crewRows').querySelectorAll('.crewSafe');
+    for (var j = 0; j < ins.length; j += 2) if (!ins[j].value.trim()) { ins[j].value = name; ins[j + 1].value = phone || ''; if (sfs[j / 2]) setPressed(sfs[j / 2], false); return; } // 안전 표시는 그 날만: 불러올 때 따라오지 않음
     show('용역은 ' + MAX_CREW + '명까지 적을 수 있습니다.', true);
   }
   $('crewPrev').addEventListener('click', function () {
@@ -294,29 +354,37 @@
     state.days[keys[keys.length - 1]].crew.forEach(function (c) { putCrew(c.name, c.phone); });
   });
   $('crewSave').addEventListener('click', function () {
-    var ins = crewInputs(), crew = [];
+    var ins = crewInputs(), sfs = $('crewRows').querySelectorAll('.crewSafe'), crew = [];
     for (var i = 0; i < ins.length; i += 2) {
       var n = ins[i].value.trim(), p = ins[i + 1].value.trim();
-      if (n) crew.push(p ? { name: n, phone: p } : { name: n });
+      if (!n) continue;
+      var c = p ? { name: n, phone: p } : { name: n };
+      if (sfs[i / 2] && isPressed(sfs[i / 2])) c.safe = true;
+      crew.push(c);
     }
     snapshot();
     var d = day(viewDate);
     if (crew.length) d.crew = crew; else delete d.crew;
     crew.forEach(function (c) { if (c.phone) { delete state.contacts[c.name]; state.contacts[c.name] = c.phone; } });
     cleanup(viewDate); save(); closeDlg($('crewDlg')); render();
-    show('용역 ' + crew.length + '명을 기록했습니다.', false, true);
+    var ns = crew.filter(function (c) { return c.safe; }).length;
+    show('용역 ' + crew.length + '명을 기록했습니다' + (ns ? ' (안전 ' + ns + '명)' : '') + '.', false, true);
   });
-  function addCrewByVoice(date, names, heard) {
+  function addCrewByVoice(date, names, heard, safe) {
     snapshot();
-    var d = day(date), crew = d.crew || [], added = [];
+    var d = day(date), crew = d.crew || [], added = [], marked = [];
     names.forEach(function (n) {
-      if (crew.length >= MAX_CREW || crew.some(function (c) { return c.name === n; })) return;
-      crew.push(state.contacts[n] ? { name: n, phone: state.contacts[n] } : { name: n });
-      added.push(n);
+      var ex = crew.filter(function (c) { return c.name === n; })[0];
+      if (ex) { if (safe && !ex.safe) { ex.safe = true; marked.push(n); } return; } // "안전 용역 ○○" → 이미 있는 사람은 그 날 안전으로 표시만
+      if (crew.length >= MAX_CREW) return;
+      var c = state.contacts[n] ? { name: n, phone: state.contacts[n] } : { name: n };
+      if (safe) c.safe = true;
+      crew.push(c); added.push(n);
     });
     d.crew = crew; cleanup(date); save(); tab = 'todo'; viewDate = date; render();
-    if (!added.length) show('더 넣을 수 없습니다 (이미 있거나 ' + MAX_CREW + '명 초과).', true, false, heard);
-    else show('✔ ' + shortName(date) + ' 용역: ' + added.join(', ') + (crew.length >= MAX_CREW ? ' (6명 다 참)' : ''), false, true, heard);
+    var kind = safe ? ' 안전 용역: ' : ' 용역: ';
+    if (!added.length && !marked.length) show('더 넣을 수 없습니다 (이미 있거나 ' + MAX_CREW + '명 초과).', true, false, heard);
+    else show('✔ ' + shortName(date) + kind + added.concat(marked).join(', ') + (crew.length >= MAX_CREW ? ' (6명 다 참)' : ''), false, true, heard);
   }
 
   // ---------- 못 끝낸 일 넘기기 ----------
@@ -469,11 +537,13 @@
   function act(cmd, heard) {
     var list = cmd.type === 'copynext' ? 'todo' : cmd.list || (cmd.dateSaid && cmd.type !== 'add' ? 'todo' : tab);
     if (cmd.type === 'unknown') { show(cmd.error, true, false, heard); return; }
-    if (cmd.type === 'crew') { addCrewByVoice(cmd.date, cmd.names, heard); return; }
+    if (cmd.type === 'crew') { addCrewByVoice(cmd.date, cmd.names, heard, !!cmd.safe); return; }
     if (cmd.type === 'show') {
       tab = list;
       if (list === 'todo') viewDate = cmd.date;
       render();
+      if (cmd.laterShow && !state.later.items.length) { show('나중에 할 일이 아직 없습니다. "나중에 할일 창고 정리"처럼 말해 보세요.', false, false, heard); return; }
+      if (cmd.laterShow) { $('laterWrap').scrollIntoView({ block: 'center', behavior: 'smooth' }); show('나중에 할 일은 할 일 목록 아래에 있습니다.', false, false, heard); return; }
       show((list === 'mat' ? '자재 신청 목록' : shortName(cmd.date) + ' 목록') + '을 엽니다.', false, false, heard);
       return;
     }
@@ -486,6 +556,17 @@
       show('― 구분선을 맨 아래에 넣었습니다. ⠿를 잡고 원하는 곳으로 옮기세요.', false, true, heard);
       return;
     }
+    if (cmd.type === 'add' && list === 'later') {
+      snapshot();
+      var lv = { id: uid(), text: cmd.text, createdAt: Date.now(), order: state.later.items.length + 1 };
+      if (cmd.important) lv.important = true;
+      if (cmd.safety) lv.safety = true;
+      state.later.items.push(lv);
+      save(); tab = 'todo'; flashId = lv.id; render();
+      show('• 나중에 할 일 추가: ' + (lv.important ? '★ ' : '') + (lv.safety ? '[안전] ' : '') + lv.text + ' (매일 목록 아래에 보입니다)', false, true, heard);
+      return;
+    }
+    if (cmd.type === 'later' && list === 'mat') { show('자재 목록은 나중에 할 일로 옮길 수 없습니다. 할 일 탭에서 해 주세요.', true, false, heard); return; }
     if (cmd.type === 'add') {
       snapshot();
       var it = { id: uid(), text: cmd.text, done: false, createdAt: Date.now() }, msg;
@@ -520,6 +601,10 @@
       tab = list; if (date) viewDate = date; render();
       show((list === 'mat' ? '자재 ' : '') + cmd.n + '번에 세부 ' + cmd.sub + '이(가) 없습니다.', true, false, heard); return;
     }
+    if (cmd.type === 'later' && item.done) { // 완료한 일은 그 날 실적으로 남겨 둔다
+      tab = 'todo'; viewDate = date; render();
+      show(cmd.n + '번은 이미 완료한 일이라 나중에 할 일로 옮기지 않습니다.', true, false, heard); return;
+    }
     var dupN = cmd.type === 'copynext' && nextDup(item, date);
     if (dupN) { // 이미 복사돼 있으면 되돌리기 기록을 건드리지 않고 안내만
       tab = 'todo'; render();
@@ -540,6 +625,11 @@
     } else if (cmd.type === 'edit') {
       var old = item.text; item.text = cmd.text;
       m = '✎ ' + pre + cmd.n + '번 수정: ' + old + ' → ' + cmd.text;
+    } else if (cmd.type === 'later') {
+      toLater(item, date);
+      save(); tab = 'todo'; viewDate = date; flashId = item.id; render();
+      show('• ' + cmd.n + '번을 나중에 할 일로 옮겼습니다 (번호 없이 매일 아래에): ' + item.text, false, true, heard);
+      return;
     } else if (cmd.type === 'copynext') {
       var cp = copyToNext(item, date);
       m = '➕ ' + cmd.n + '번을 ' + shortName(cp.to) + ' 목록에 추가했습니다 (' + cp.n + '번): ' + item.text;
@@ -579,14 +669,16 @@
   ['editImportant', 'editSafety'].forEach(function (id) { $(id).addEventListener('click', function () { setPressed($(id), !isPressed($(id))); }); });
   function openEdit(list, it) {
     editing = { list: list, id: it.id, date: viewDate };
-    $('editTitle').textContent = (list === 'mat' ? '자재 ' : '') + it.n + '번 수정';
+    $('editTitle').textContent = list === 'later' ? '나중에 할 일 수정' : (list === 'mat' ? '자재 ' : '') + it.n + '번 수정';
     $('editText').value = it.text;
     $('editMemo').value = it.memo || '';
     setPressed($('editImportant'), !!it.important);
     setPressed($('editSafety'), !!it.safety);
-    $('editDateLabel').textContent = list === 'mat' ? '필요일 (없으면 비워 두기)' : '날짜 (바꾸면 그 날로 옮겨짐)';
-    $('editDate').value = list === 'mat' ? (it.needBy || '') : viewDate;
-    $('editNext').hidden = list === 'mat';
+    $('editDateLabel').textContent = list === 'mat' ? '필요일 (없으면 비워 두기)' : list === 'later' ? '날짜 (고르면 그 날 할 일로 옮겨짐)' : '날짜 (바꾸면 그 날로 옮겨짐)';
+    $('editDate').value = list === 'mat' ? (it.needBy || '') : list === 'later' ? '' : viewDate;
+    $('editNext').hidden = list !== 'todo';
+    $('editLater').hidden = list === 'mat' || !!it.done;
+    $('editLater').textContent = list === 'later' ? shortName(viewDate) + ' 할 일로 옮기기' : '나중에 할 일로 (번호 없이 매일 아래에)';
     $('editNext').textContent = shortName(P.addDays(viewDate, 1)) + ' 목록에 추가';
     editing.subs = (it.subs || []).map(function (x) { return { text: x.text, done: !!x.done }; });
     renderEditSubs();
@@ -628,8 +720,11 @@
     if (pendingSub) editing.subs.push({ text: pendingSub, done: false });
     var subs = editing.subs.map(function (x) { return { text: x.text.trim(), done: !!x.done }; }).filter(function (x) { return x.text; });
     if (subs.length) it.subs = subs; else delete it.subs;
-    var dv = $('editDate').value, msg = '✎ ' + it.n + '번 수정했습니다.';
-    if (editing.list === 'mat') { if (dv) it.needBy = dv; else delete it.needBy; }
+    var dv = $('editDate').value, msg = editing.list === 'later' ? '✎ 나중에 할 일을 수정했습니다.' : '✎ ' + it.n + '번 수정했습니다.';
+    if (editing.list === 'later') {
+      if (dv) { var mv = fromLater(it, dv); viewDate = dv; it = mv; msg = '✎ ' + shortName(dv) + ' ' + mv.n + '번으로 옮겼습니다.'; }
+    }
+    else if (editing.list === 'mat') { if (dv) it.needBy = dv; else delete it.needBy; }
     else if (dv && dv !== editing.date) {
       if (it.done) { delete it.doneAt; it.done = false; }
       moveItem(it, editing.date, dv);
@@ -645,8 +740,24 @@
     if (it) act({ type: 'copynext', list: 'todo', date: editing.date, n: it.n }, null);
     editing = null;
   });
+  $('editLater').addEventListener('click', function () {
+    if (!editing) return;
+    var ed = editing, it = findById(ed.list, ed.date, ed.id); closeDlg($('editDlg')); editing = null;
+    if (!it) return;
+    if (ed.list === 'todo') { act({ type: 'later', list: 'todo', date: ed.date, n: it.n }, null); return; }
+    snapshot();
+    var c = fromLater(it, viewDate);
+    save(); tab = 'todo'; flashId = c.id; render();
+    show('↑ ' + shortName(viewDate) + ' ' + c.n + '번으로 옮겼습니다: ' + c.text, false, true);
+  });
   $('editDelete').addEventListener('click', function () {
     if (!editing) return;
+    if (editing.list === 'later') {
+      var lt = findById('later', null, editing.id); closeDlg($('editDlg')); editing = null;
+      if (!lt) return;
+      snapshot(); state.later.items = state.later.items.filter(function (i) { return i !== lt; });
+      save(); render(); show('🗑 나중에 할 일 삭제: ' + lt.text, false, true); return;
+    }
     var it = findById(editing.list, editing.date, editing.id); closeDlg($('editDlg'));
     if (it) act({ type: 'delete', list: editing.list, date: editing.date, n: it.n }, null);
     editing = null;
@@ -666,7 +777,9 @@
     keys.forEach(function (dk) {
       var d = state.days[dk], dt = P.keyToDate(dk);
       out.push(dt.getFullYear() + '.' + (dt.getMonth() + 1) + '.' + dt.getDate() + ' (' + DOW[dt.getDay()] + ')');
-      out.push('용역: ' + d.crew.map(function (c) { return c.name; }).join(', '));
+      var gen = d.crew.filter(function (c) { return !c.safe; }), sft = d.crew.filter(function (c) { return c.safe; });
+      if (gen.length) out.push('용역: ' + gen.map(function (c) { return c.name; }).join(', '));
+      if (sft.length) out.push('안전 용역: ' + sft.map(function (c) { return c.name; }).join(', '));
       var done = d.items.filter(function (i) { return i.done; }).sort(function (a, b) { return (a.doneAt || 0) - (b.doneAt || 0); });
       if (!done.length) out.push('- (완료 작업 없음)');
       done.forEach(function (i) {
@@ -703,7 +816,7 @@
   $('undoBtn').addEventListener('click', function () {
     if (!undoSnap) return;
     var d = JSON.parse(undoSnap.data);
-    state.days = d.days; state.mat = d.mat; state.contacts = d.contacts || state.contacts;
+    state.days = d.days; state.mat = d.mat; state.later = d.later || { items: [] }; state.contacts = d.contacts || state.contacts;
     viewDate = undoSnap.view; tab = undoSnap.tab; undoSnap = null;
     save(); render(); show('되돌렸습니다.');
   });
@@ -910,7 +1023,7 @@
   // ---------- 백업 ----------
   $('exportBtn').addEventListener('click', function () {
     var blob = new Blob([JSON.stringify({ app: 'voice-todo', version: 3, exportedAt: new Date().toISOString(),
-      days: state.days, mat: state.mat, contacts: state.contacts }, null, 1)], { type: 'application/json' });
+      days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }, null, 1)], { type: 'application/json' });
     var name = '현장할일-백업-' + todayKey() + '.json';
     var file = typeof File === 'function' ? new File([blob], name, { type: 'application/json' }) : null;
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -946,7 +1059,8 @@
       var ok = Object.keys(data.days).every(function (k) {
         var d = data.days[k];
         return /^\d{4}-\d{2}-\d{2}$/.test(k) && d && validItems(d.items || []) && validCrew(d.crew);
-      }) && (!data.mat || validItems(data.mat.items));
+      }) && (!data.mat || validItems(data.mat.items)) &&
+        (!data.later || (Array.isArray(data.later.items) && data.later.items.every(function (i) { return i && typeof i.text === 'string'; })));
       if (!ok) { show('백업 파일 내용이 올바르지 않습니다.', true); return; }
       if (!confirm('지금 목록을 백업 파일 내용으로 바꿉니다' + (data.mat ? '' : ' (이 백업에는 자재 목록이 없어 자재 목록은 그대로 둡니다)') + '. 계속할까요?\n(잘못 불러오면 바로 "되돌리기"를 누르세요)')) return;
       snapshot();
@@ -954,6 +1068,7 @@
       Object.keys(data.days).forEach(function (k) { if (!data.days[k].items) data.days[k].items = []; data.days[k].items.forEach(fix); });
       if (data.mat) data.mat.items.forEach(fix);
       state.days = data.days; if (data.mat) state.mat = { items: data.mat.items };
+      if (data.later) { data.later.items.forEach(function (i) { if (!i.id) i.id = uid(); }); state.later = { items: data.later.items }; }
       if (data.contacts && typeof data.contacts === 'object') Object.keys(data.contacts).forEach(function (n) {
         if (typeof data.contacts[n] === 'string') state.contacts[n] = data.contacts[n];
       });
