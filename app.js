@@ -63,7 +63,7 @@
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '27';
+  var APP_VER = '28';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {

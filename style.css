@@ -459,3 +459,8 @@ dialog.ph-view { width: min(96vw, 640px); }
 .ph-catRow { display: flex; align-items: center; gap: 8px; padding: 9px 4px; border-bottom: 1px solid var(--line); font-size: 15px; }
 body.photo .feedback { bottom: calc(env(safe-area-inset-bottom) + 96px); }
 .ph-camTo.err { background: rgba(184,69,47,.92); color: #fff; }
+.ph-skip { display: block; margin-top: 6px; border: 1px solid var(--line2); background: var(--surface); border-radius: 999px; padding: 0 14px; min-height: 40px;
+  font-size: 14px; font-weight: 600; color: var(--ink2); }
+.ph-step.skip { opacity: .7; }
+.ph-step.skip .ph-no { background: var(--sunk); color: var(--muted); }
+.ph-sub { border: 1px solid var(--line2); background: var(--surface); border-radius: 999px; padding: 0 14px; min-height: 40px; font-size: 14px; font-weight: 600; color: var(--ink2); }

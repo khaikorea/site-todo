@@ -406,14 +406,14 @@
 
   // ---------- 카톡 보내기 (① 업체 이름 글 → ② 사진) ----------
   // 사진은 묶음을 넘길 때마다 바로 "보냄"으로 저장한다 (중간에 닫아도 같은 사진을 두 번 보내지 않게)
-  var sending = null; // { cat, batches:[[{p,f}]], textDone, done:[bool], n }
+  var sending = null; // { cat, batches:[[{p,f}]], textDone, textSkip(사진만), done:[bool], n }
   function openSend(cat) {
     var g = L.groups(photos, catList()).open.filter(function (x) { return x.cat === cat; })[0];
     if (!g) return;
     if (!navigator.share) { show('이 브라우저는 공유 기능이 없습니다. 크롬에서 열어 주세요.', true); return; }
     var items = g.photos.map(function (p, i) { return { p: p, f: new File([p.blob], L.fileName(cat, p.at, i), { type: 'image/jpeg' }) }; });
     if (!canFiles(items.slice(0, 1))) { show('이 폰에서는 사진 공유가 안 됩니다. 크롬을 최신으로 해 주세요.', true); return; }
-    sending = { cat: cat, batches: L.batches(items, canFiles, MAX_BATCH), textDone: false, done: [], n: items.length };
+    sending = { cat: cat, batches: L.batches(items, canFiles, MAX_BATCH), textDone: false, textSkip: false, done: [], n: items.length };
     $('sendTitle').textContent = cat + ' 사진 보내기';
     drawSend();
     openDlg('sendDlg');
@@ -429,14 +429,30 @@
   }
   function drawSend() {
     var s = sending, box = $('sendSteps'); box.textContent = '';
-    box.appendChild(stepEl(1, '업체 이름 글', s.textDone ? '카톡으로 넘김' : '보내지는 글: ' + L.shareText(s.cat), s.textDone ? 'ok' : 'cur', function () {
-      navigator.share({ text: L.shareText(s.cat) }).then(function () { if (sending !== s) return; s.textDone = true; drawSend(); }, shareFail);
-    }, '글 보내기'));
+    var sendText = function () {
+      navigator.share({ text: L.shareText(s.cat) }).then(function () { if (sending !== s) return; s.textDone = true; s.textSkip = false; drawSend(); }, shareFail);
+    };
+    if (s.textSkip && !s.textDone) {
+      // 글 없이 사진만: 건너뛴 단계는 흐리게, 그래도 글 보내기는 누를 수 있게
+      var r1 = el('div', 'ph-step skip');
+      r1.appendChild(el('span', 'ph-no', '–'));
+      var t1 = el('span', 'ph-tx', '업체 이름 글'); t1.appendChild(el('small', '', '건너뜀 · 사진만 보냅니다')); r1.appendChild(t1);
+      var b1 = el('button', 'ph-sub', '글 보내기'); b1.type = 'button'; b1.addEventListener('click', sendText); r1.appendChild(b1);
+      box.appendChild(r1);
+    } else {
+      var r0 = stepEl(1, '업체 이름 글', s.textDone ? '카톡으로 넘김' : '보내지는 글: ' + L.shareText(s.cat), s.textDone ? 'ok' : 'cur', sendText, '글 보내기');
+      if (!s.textDone) {
+        var sk = el('button', 'ph-skip', '사진만 보내기'); sk.type = 'button';
+        sk.addEventListener('click', function () { s.textSkip = true; drawSend(); });
+        r0.querySelector('.ph-tx').appendChild(sk);
+      }
+      box.appendChild(r0);
+    }
     s.batches.forEach(function (b, i) {
       var first = s.batches.slice(0, i).reduce(function (n, x) { return n + x.length; }, 0);
       var label = s.batches.length < 2 ? '사진 ' + b.length + '장'
         : b.length === 1 ? '사진 ' + (first + 1) + '번째' : '사진 ' + (first + 1) + '~' + (first + b.length) + '번째 (' + b.length + '장)';
-      var prevDone = s.textDone && s.done.length >= i && s.done.slice(0, i).every(Boolean);
+      var prevDone = (s.textDone || s.textSkip) && s.done.length >= i && s.done.slice(0, i).every(Boolean);
       var st = s.done[i] ? 'ok' : prevDone ? 'cur' : 'wait';
       box.appendChild(stepEl(i + 2, label, s.done[i] ? '카톡으로 넘김' : '', st, function () {
         navigator.share({ files: b.map(function (x) { return x.f; }) }).then(function () {
