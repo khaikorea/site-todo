@@ -63,7 +63,7 @@
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '24';
+  var APP_VER = '25';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -1046,8 +1046,30 @@
   // ---------- 날씨 ----------
   var weather = null, weatherErr = null, weatherLoading = false;
   var UVC = ['#8bb174', '#e0b43c', '#e07b39', '#c9483a', '#8e4fa3'];
+  // 맨 위 날씨 배경: 오늘이면 지금 시각, 다른 날이면 그날 정오 날씨로 고른다
+  var skyKey = '';
+  function renderSky() {
+    var top = document.querySelector('header.top'), sky = $('sky'), sc = null;
+    var d = weather && tab === 'todo' && weather.days[viewDate];
+    if (d && window.Sky) {
+      var now = new Date(), isToday = viewDate === todayKey();
+      sc = isToday ? Sky.pick(d, now.getHours(), now.getHours() * 60 + now.getMinutes()) : Sky.pick(d, 12, 12 * 60);
+    }
+    var key = sc ? sc.key : '';
+    top.classList.toggle('away', viewDate !== todayKey());
+    if (key === skyKey) return;
+    skyKey = key;
+    var b = sc && Sky.build(sc);
+    top.classList.remove('scene', 'dark', 'duskT');
+    if (!b) { sky.className = 'sky'; sky.innerHTML = ''; sky.hidden = true; return; }
+    sky.className = 'sky ' + b.cls; sky.innerHTML = b.html; sky.hidden = false;
+    top.classList.add('scene');
+    if (b.dark) top.classList.add('dark');
+    if (b.dusk) top.classList.add('duskT');
+  }
   function renderWeather() {
     var box = $('weather');
+    renderSky();
     if (tab !== 'todo') { box.hidden = true; return; }
     var place = $('wxPlace'), uv = $('wxUv'), src = $('wxSrc'), hrs = $('wxHours');
     hrs.textContent = ''; uv.textContent = ''; src.className = 'src'; src.textContent = '';

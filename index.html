@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -28,9 +28,11 @@
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z" fill="currentColor"/><circle cx="12" cy="10" r="2.4" fill="#fff"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 3.5l3 .5 1.2 3.6-2 1.5a12 12 0 006.1 6.1l1.5-2 3.6 1.2.5 3a2 2 0 01-2 2.1A16.5 16.5 0 014.5 5.5a2 2 0 012.1-2z" fill="currentColor"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 80 44"><path d="M18 42a13 13 0 01-2-25.8A17 17 0 0149 11a12 12 0 0118 9.5A11 11 0 0166 42z"/></symbol>
 </svg>
 
 <header class="top">
+  <div id="sky" class="sky" aria-hidden="true" hidden></div>
   <div class="bar">
     <button id="prevDay" class="icon" aria-label="이전 날"><svg><use href="#i-left"/></svg></button>
     <button id="dateBtn" class="dateBtn" aria-label="날짜 고르기">
@@ -214,8 +216,9 @@
   <div class="btnRow"><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>
 </dialog>
 
-<script src="parser.js?v=24"></script>
-<script src="weather.js?v=24"></script>
-<script src="app.js?v=24"></script>
+<script src="parser.js?v=25"></script>
+<script src="weather.js?v=25"></script>
+<script src="sky.js?v=25"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>

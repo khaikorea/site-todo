@@ -289,3 +289,83 @@ td:first-child { color: var(--accent-ink); font-weight: 600; width: 60%; }
 .memo.reason b { font-weight: 700; color: var(--ink2); }
 .lnk { display: inline-block; margin-top: 2px; font-size: 13px; color: var(--accent-ink); text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+
+/* ── 맨 위 날씨 배경 그림 (sky.js) ── */
+.top { isolation: isolate; overflow: hidden; }
+.sky { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.sky::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(rgba(250,249,245,0), var(--bg)); }
+.sky svg { position: absolute; overflow: visible; }
+.skyIn { position: relative; max-width: 720px; height: 100%; margin: 0 auto; }
+.s-sun    { background: linear-gradient(180deg, #a9d8ff 0%, #d4ecff 55%, #f3f1e6 100%); }
+.s-partly { background: linear-gradient(180deg, #b9d6ee 0%, #dbe9f4 55%, #f3f1e8 100%); }
+.s-cloudy { background: linear-gradient(180deg, #c3c9d1 0%, #dde1e5 55%, #f2f1ec 100%); }
+.s-rain   { background: linear-gradient(180deg, #98a8ba 0%, #c0cad5 55%, #eceeee 100%); }
+.s-snow   { background: linear-gradient(180deg, #b4c5d8 0%, #d6e1ec 55%, #f4f5f3 100%); }
+.s-night  { background: linear-gradient(180deg, #121a3a 0%, #24315e 60%, #3a4570 82%, var(--bg) 100%); }
+.s-night::after { height: 22px; }
+.s-dusk   { background: linear-gradient(180deg, #a9acdf 0%, #f2b49a 50%, #fbdcbc 78%, #f7efe3 100%); }
+/* 해·달: 오른쪽 아이콘(정리·메뉴)을 피해서. 다른 날짜를 볼 땐 "오늘" 버튼만큼 더 왼쪽 */
+.sk-sun { right: 92px; top: calc(env(safe-area-inset-top) + 2px); width: 56px; height: 56px; }
+.sk-sun.sk-half { right: 112px; width: 50px; height: 50px; }
+.sk-moon { right: 98px; top: calc(env(safe-area-inset-top) + 6px); width: 46px; height: 46px; filter: drop-shadow(0 0 10px rgba(255,236,170,.55)); animation: skyBob 6s ease-in-out infinite; }
+.sk-setsun { right: 96px; top: calc(env(safe-area-inset-top) + 14px); width: 52px; height: 52px; animation: skySink 10s ease-in-out infinite alternate; }
+.top.away .sk-sun, .top.away .sk-moon, .top.away .sk-setsun { transform: translateX(-58px); }
+.top.away .sk-moon { animation: none; }
+.top.away .sk-setsun { animation: none; }
+.sk-sun .sk-rays { transform-origin: 32px 32px; animation: skySpin 40s linear infinite; }
+.sk-sun .sk-core { transform-origin: 32px 32px; animation: skyGlow 4s ease-in-out infinite; }
+@keyframes skySpin { to { transform: rotate(360deg); } }
+@keyframes skyGlow { 50% { transform: scale(1.06); } }
+@keyframes skyBob { 50% { transform: translateY(2px); } }
+@keyframes skySink { to { transform: translateY(6px); } }
+.sk-cl { left: 0; animation: skyDrift linear infinite; }
+@keyframes skyDrift { from { transform: translateX(-130px); } to { transform: translateX(calc(100vw + 20px)); } }
+.sk-drop { position: absolute; top: -20px; width: 1.6px; height: 14px; border-radius: 2px; background: linear-gradient(rgba(255,255,255,0), rgba(255,255,255,.95));
+  transform: rotate(12deg); animation: skyFall linear infinite; }
+.sk-drop.sk-n { background: linear-gradient(rgba(190,210,255,0), rgba(190,210,255,.8)); }
+@keyframes skyFall { to { transform: translate(-30px, 220px) rotate(12deg); } }
+.sk-flake { position: absolute; top: -10px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px rgba(80,100,135,.65); animation: skySnow linear infinite; }
+@keyframes skySnow { 0% { transform: translate(0, 0); } 25% { transform: translate(8px, 55px); } 50% { transform: translate(-6px, 110px); }
+  75% { transform: translate(7px, 165px); } 100% { transform: translate(0, 220px); } }
+.sk-star { position: absolute; border-radius: 50%; background: #fffbe8; animation: skyTwinkle ease-in-out infinite; }
+.sk-star.sk-big::before, .sk-star.sk-big::after { content: ""; position: absolute; left: 50%; top: 50%; background: #fffbe8; border-radius: 2px; transform: translate(-50%, -50%); }
+.sk-star.sk-big::before { width: 1px; height: 9px; }
+.sk-star.sk-big::after { width: 9px; height: 1px; }
+@keyframes skyTwinkle { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }
+.sk-shoot { position: absolute; top: 14px; left: 40%; width: 70px; height: 1.5px; border-radius: 2px; background: linear-gradient(90deg, rgba(255,255,255,0), #fff);
+  opacity: 0; transform: rotate(-18deg); animation: skyShoot 9s ease-out infinite 2s; }
+@keyframes skyShoot { 0% { opacity: 0; transform: translate(0,0) rotate(-18deg); } 2% { opacity: 1; }
+  8%, 100% { opacity: 0; transform: translate(-130px, 42px) rotate(-18deg); } }
+.sk-bird { left: 0; width: 14px; height: 6px; animation: skyFly linear infinite; }
+@keyframes skyFly { from { transform: translateX(-40px); } to { transform: translateX(calc(100vw + 40px)); } }
+/* 휴대폰 "동작 줄이기": 그림은 그 자리에 멈춘 채로 */
+@media (prefers-reduced-motion: reduce) { .sky *, .sky *::before, .sky *::after { animation-play-state: paused !important; } }
+
+/* 그림이 깔렸을 때 글자·칸 */
+.top.scene { background: var(--bg); }
+.top.scene .hr { background: rgba(255,255,255,.7); }
+.top.scene .hr.now { background: rgba(255,255,255,.94); box-shadow: 0 0 0 1.5px var(--accent) inset; }
+.top.scene .dateLabel, .top.scene .src:not(.warn), .top.scene .hr b, .top.scene .hr .w { color: var(--ink2); }
+.top.scene .hr.past { opacity: .7; }
+.top.scene .seg { background: rgba(242,240,232,.8); }
+.top.duskT .dateLabel, .top.duskT .src:not(.warn) { color: #5a4550; }
+.top.duskT .dateRel, .top.duskT .icon { color: #2a1f2a; }
+.top.dark .icon, .top.dark .wx1, .top.dark .dateRel { color: #f4f1ea; }
+.top.dark .dateLabel, .top.dark .src:not(.warn) { color: rgba(244,241,234,.75); }
+.top.dark .src.warn { color: #ffb4a6; }
+.top.dark .wx1 .place svg { color: #ffc98f; }
+.top.dark .icon:active, .top.dark .dateBtn:active { background: rgba(255,255,255,.12); }
+.top.dark .hr { background: rgba(255,255,255,.13); color: #ece8df; }
+.top.dark .hr b, .top.dark .hr .w { color: rgba(236,232,223,.75); }
+.top.dark .hr .t { color: #fff; }
+.top.dark .hr .r { color: #9cc4ff; }
+.top.dark .hr.now { background: rgba(255,255,255,.24); box-shadow: 0 0 0 1.5px #ffb48a inset; }
+.top.dark .hr.now b { color: #ffd2b5; }
+.top.dark .seg { background: rgba(255,255,255,.14); }
+.top.dark .seg button { color: rgba(244,241,234,.8); }
+.top.dark .seg button.on { color: var(--ink); }
+.top.dark .cnt { color: #ffb48a; }
+.top.dark .seg button.on .cnt { color: var(--accent); }
+.top.dark { border-bottom-color: transparent; }
+body.mat .sky { display: none; }
+.top.dark .hr .r.zero { color: rgba(236,232,223,.5); }

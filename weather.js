@@ -1,7 +1,8 @@
 // 날씨: 윗줄 = 동 이름·자외선 / 아랫줄 = 시간별 기온·풍속·강수량
 //  - 시간별 값: 기상청 단기예보(공공데이터포털 키를 넣었을 때, 3일 안쪽) / 그 밖에는 Open-Meteo
 //  - 자외선: Open-Meteo (기상청 자외선지수는 별도 API·지역코드가 필요해 사용하지 않음)
-// Weather.get(key, force) → Promise<{ source, place, warn, days:{'YYYY-MM-DD':{uv, hours:{시:{t,w,r}}}} }>
+// Weather.get(key, force) → Promise<{ source, place, warn, days:{'YYYY-MM-DD':{uv, rise, set, hours:{시:{t,w,r,code?,sky?,pty?}}}} }>
+//  - 배경 그림용: 하늘상태(기상청 SKY·PTY 또는 Open-Meteo 날씨 코드), 해 뜨고 지는 시각(Open-Meteo, 자정부터 분)
 (function (root) {
   'use strict';
   var CACHE = 'voiceTodo.weather', LOC = 'voiceTodo.loc';
@@ -85,23 +86,31 @@
         if (it.category === 'TMP') c.t = parseFloat(it.fcstValue);
         else if (it.category === 'WSD') c.w = parseFloat(it.fcstValue);
         else if (it.category === 'PCP') c.r = pcp(it.fcstValue);
+        else if (it.category === 'SKY') c.sky = parseInt(it.fcstValue, 10);
+        else if (it.category === 'PTY') c.pty = parseInt(it.fcstValue, 10);
       });
       return days;
     });
   }
 
-  // Open-Meteo: 자외선(하루 최고) + 시간별 기온·풍속·강수량
+  // 'YYYY-MM-DDTHH:MM' → 자정부터 분
+  function mins(t) { return typeof t === 'string' && t.length >= 16 ? parseInt(t.slice(11, 13), 10) * 60 + parseInt(t.slice(14, 16), 10) : null; }
+
+  // Open-Meteo: 자외선(하루 최고)·해 뜨고 지는 시각 + 시간별 기온·풍속·강수량·날씨 코드
   function fromOpenMeteo(loc) {
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat.toFixed(3) + '&longitude=' + loc.lon.toFixed(3) +
-      '&daily=uv_index_max&hourly=temperature_2m,wind_speed_10m,precipitation' +
+      '&daily=uv_index_max,sunrise,sunset&hourly=temperature_2m,wind_speed_10m,precipitation,weather_code' +
       '&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=10';
     return fetch(url).then(function (r) { if (!r.ok) throw new Error('omError'); return r.json(); }).then(function (j) {
       var days = {};
-      j.daily.time.forEach(function (t, i) { days[t] = { uv: j.daily.uv_index_max[i], hours: {} }; });
+      j.daily.time.forEach(function (t, i) {
+        days[t] = { uv: j.daily.uv_index_max[i], rise: mins(j.daily.sunrise && j.daily.sunrise[i]), set: mins(j.daily.sunset && j.daily.sunset[i]), hours: {} };
+      });
       j.hourly.time.forEach(function (t, i) {
         var dk = t.slice(0, 10), h = parseInt(t.slice(11, 13), 10);
         if (!days[dk] || j.hourly.temperature_2m[i] === null) return;
-        days[dk].hours[h] = { t: j.hourly.temperature_2m[i], w: j.hourly.wind_speed_10m[i], r: j.hourly.precipitation[i] || 0 };
+        days[dk].hours[h] = { t: j.hourly.temperature_2m[i], w: j.hourly.wind_speed_10m[i], r: j.hourly.precipitation[i] || 0,
+          code: j.hourly.weather_code ? j.hourly.weather_code[i] : null };
       });
       return days;
     });
@@ -139,7 +148,8 @@
             var k = r[1][dk][h];
             if (k.t === undefined) return;
             var o = d.hours[h] || {};
-            d.hours[h] = { t: k.t, w: k.w !== undefined ? k.w : o.w, r: k.r !== undefined ? k.r : (o.r || 0), kma: true };
+            d.hours[h] = { t: k.t, w: k.w !== undefined ? k.w : o.w, r: k.r !== undefined ? k.r : (o.r || 0), kma: true,
+              code: o.code, sky: k.sky, pty: k.pty };
           });
         });
       }
@@ -151,7 +161,7 @@
   function get(key, force) {
     var c = null;
     try { c = JSON.parse(localStorage.getItem(CACHE)); } catch (e) {}
-    var mode = (key ? 'kma' : 'om') + '2';
+    var mode = (key ? 'kma' : 'om') + '3'; // 3: 하늘상태·일출몰 추가
     if (!force && c && c.mode === mode && Date.now() - c.t < TTL) return Promise.resolve(c.data);
     return getLocation().then(function (loc) {
       return combine(key, loc).then(function (data) {
