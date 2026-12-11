@@ -5,47 +5,47 @@ var D = 86400000;
 function P(id, cats, sent, at) { return { id: id, cats: cats, sent: sent || {}, at: at || 0 }; }
 
 // 업체 켜고 끄기 (업체모름은 혼자)
-assert.deepStrictEqual(L.toggleCat(['금후'], '동림'), ['금후', '동림']);
-assert.deepStrictEqual(L.toggleCat(['금후', '동림'], '금후'), ['동림']);
-assert.deepStrictEqual(L.toggleCat(['금후', '동림'], '업체모름'), ['업체모름']);
-assert.deepStrictEqual(L.toggleCat(['업체모름'], '현대'), ['현대']);
+assert.deepStrictEqual(L.toggleCat(['가업체'], '나업체'), ['가업체', '나업체']);
+assert.deepStrictEqual(L.toggleCat(['가업체', '나업체'], '가업체'), ['나업체']);
+assert.deepStrictEqual(L.toggleCat(['가업체', '나업체'], '업체모름'), ['업체모름']);
+assert.deepStrictEqual(L.toggleCat(['업체모름'], '다업체'), ['다업체']);
 assert.deepStrictEqual(L.toggleCat(['업체모름'], '업체모름'), []);
 
 // 업체 바꾸기: 빠진 업체의 보냄 기록 삭제, 비면 업체모름
-var p = P('a', ['금후', '동림'], { '금후': 5 });
-L.setCats(p, ['동림']);
-assert.deepStrictEqual(p.cats, ['동림']); assert.deepStrictEqual(p.sent, {});
+var p = P('a', ['가업체', '나업체'], { '가업체': 5 });
+L.setCats(p, ['나업체']);
+assert.deepStrictEqual(p.cats, ['나업체']); assert.deepStrictEqual(p.sent, {});
 L.setCats(p, []); assert.deepStrictEqual(p.cats, ['업체모름']);
 // 보낸 업체모름 사진에 업체를 정하면 새 업체로는 안 보낸 상태
 p = P('b', ['업체모름'], { '업체모름': 5 });
-L.setCats(p, L.toggleCat(p.cats, '금후'));
-assert.deepStrictEqual(p.cats, ['금후']); assert.strictEqual(L.isSent(p, '금후'), false);
+L.setCats(p, L.toggleCat(p.cats, '가업체'));
+assert.deepStrictEqual(p.cats, ['가업체']); assert.strictEqual(L.isSent(p, '가업체'), false);
 
 // 3일 뒤 삭제: 모든 업체에 보낸 뒤, 마지막 보낸 때부터
-assert.strictEqual(L.deleteAt(P('c', ['금후', '동림'], { '금후': 10 })), null);
-assert.strictEqual(L.deleteAt(P('c', ['금후', '동림'], { '금후': 10, '동림': 20 })), 20 + 3 * D);
-var ps = [P('x', ['금후'], { '금후': 0 }), P('y', ['금후'], { '금후': D }), P('z', ['동림'])];
+assert.strictEqual(L.deleteAt(P('c', ['가업체', '나업체'], { '가업체': 10 })), null);
+assert.strictEqual(L.deleteAt(P('c', ['가업체', '나업체'], { '가업체': 10, '나업체': 20 })), 20 + 3 * D);
+var ps = [P('x', ['가업체'], { '가업체': 0 }), P('y', ['가업체'], { '가업체': D }), P('z', ['나업체'])];
 assert.deepStrictEqual(L.expired(ps, 3 * D), ['x']);
 assert.deepStrictEqual(L.expired(ps, 3 * D - 1), []);
 
 // 묶음: 업체 순서, 지운 업체는 뒤, 업체모름 맨 끝, 보낸 것 분리
-var g = L.groups([P('1', ['현대'], {}, 3), P('2', ['금후', '동림'], { '금후': 9 }, 1), P('3', ['업체모름'], {}, 2), P('4', ['대성'], {}, 4), P('5', ['금후'], {}, 0)],
-  ['금후', '동림', '현대']);
+var g = L.groups([P('1', ['다업체'], {}, 3), P('2', ['가업체', '나업체'], { '가업체': 9 }, 1), P('3', ['업체모름'], {}, 2), P('4', ['라업체'], {}, 4), P('5', ['가업체'], {}, 0)],
+  ['가업체', '나업체', '다업체']);
 assert.deepStrictEqual(g.open.map(function (x) { return x.cat + ':' + x.photos.map(function (q) { return q.id; }).join(''); }),
-  ['금후:5', '동림:2', '현대:1', '대성:4', '업체모름:3']);
-assert.deepStrictEqual(g.sent.map(function (x) { return x.cat + ':' + x.photos.length; }), ['금후:1']);
+  ['가업체:5', '나업체:2', '다업체:1', '라업체:4', '업체모름:3']);
+assert.deepStrictEqual(g.sent.map(function (x) { return x.cat + ':' + x.photos.length; }), ['가업체:1']);
 
 // 보냄 표시·취소
-var q = [P('m', ['금후', '동림'])];
-L.markSent(q, '금후', 7); assert.strictEqual(q[0].sent['금후'], 7); assert.strictEqual(L.isSent(q[0], '동림'), false);
-L.unmarkSent(q, '금후'); assert.strictEqual(L.isSent(q[0], '금후'), false);
+var q = [P('m', ['가업체', '나업체'])];
+L.markSent(q, '가업체', 7); assert.strictEqual(q[0].sent['가업체'], 7); assert.strictEqual(L.isSent(q[0], '나업체'), false);
+L.unmarkSent(q, '가업체'); assert.strictEqual(L.isSent(q[0], '가업체'), false);
 
 // 보내는 글 = 업체 이름만
-assert.strictEqual(L.shareText('금후'), '금후');
+assert.strictEqual(L.shareText('가업체'), '가업체');
 assert.strictEqual(L.shareText('업체모름'), '업체모름');
-assert.strictEqual(L.shareText('금후', '동림과 겹치는 내용 있음'), '금후 - 동림과 겹치는 내용 있음');
-assert.strictEqual(L.shareText('금후', '  '), '금후');
-assert.strictEqual(L.shareText('금후', ' 2층\n 계단 '), '금후 - 2층 계단');
+assert.strictEqual(L.shareText('가업체', '나업체과 겹치는 내용 있음'), '가업체 - 나업체과 겹치는 내용 있음');
+assert.strictEqual(L.shareText('가업체', '  '), '가업체');
+assert.strictEqual(L.shareText('가업체', ' 2층\n 계단 '), '가업체 - 2층 계단');
 
 // 묶음 나누기
 var f = [1, 2, 3, 4, 5, 6, 7];
@@ -53,6 +53,19 @@ assert.deepStrictEqual(L.batches(f, function (t) { return t.length <= 3; }, 30),
 assert.deepStrictEqual(L.batches(f, function () { return true; }, 5), [[1, 2, 3, 4, 5], [6, 7]]);
 assert.deepStrictEqual(L.batches([], function () { return true; }, 5), []);
 
-assert.ok(/^금후_\d{8}_\d{6}_1\.jpg$/.test(L.fileName('금후', Date.now(), 0)));
+assert.ok(/^가업체_\d{8}_\d{6}_1\.jpg$/.test(L.fileName('가업체', Date.now(), 0)));
 assert.ok(/^a_b_c_\d{8}/.test(L.fileName('a/b:c', Date.now(), 0)));
+// 업체 이름 바꾸기 (사진의 업체·보냄 기록도 같이)
+var rp = [P('r1', ['가업체', '나업체'], { '가업체': 5 }), P('r2', ['다업체'], {}), P('r3', ['가업체', '다업체'], { '가업체': 3, '다업체': 4 }), P('r4', ['가업체', '다업체'], { '가업체': 3 })];
+var ch = L.renameCat(rp, '가업체', '마업체');
+assert.deepStrictEqual(ch.map(function (x) { return x.id; }), ['r1', 'r3', 'r4']);
+assert.deepStrictEqual(rp[0].cats, ['마업체', '나업체']); assert.deepStrictEqual(rp[0].sent, { '마업체': 5 });
+// 이미 있는 업체로 합치기: 둘 다 보냈으면 늦은 시각, 하나라도 안 보냈으면 안 보냄
+L.renameCat(rp, '마업체', '다업체');
+assert.deepStrictEqual(rp[2].cats, ['다업체']); assert.deepStrictEqual(rp[2].sent, { '다업체': 4 });
+assert.deepStrictEqual(rp[3].cats, ['다업체']); assert.deepStrictEqual(rp[3].sent, {});
+assert.deepStrictEqual(rp[1].cats, ['다업체']);
+// 찍은 사진에서 업체 목록 만들기 (업체모름 제외, 처음 나온 순서)
+assert.deepStrictEqual(L.catsFromPhotos([P('a', ['나업체'], {}, 2), P('b', ['가업체', '업체모름'], {}, 1), P('c', ['나업체', '다업체'], {}, 3)]), ['가업체', '나업체', '다업체']);
+assert.deepStrictEqual(L.DEFAULT_CATS, []);
 console.log('모두 통과');

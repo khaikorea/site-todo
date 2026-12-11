@@ -7,7 +7,7 @@
   else root.PhotoLogic = L;
 })(this, function () {
   var UNK = '업체모름';
-  var DEFAULT_CATS = ['금후', '동림', '현대', '유경'];
+  var DEFAULT_CATS = []; // 업체 이름은 코드에 넣지 않는다 (공개 저장소). 폰에서 직접 넣는다
   var KEEP_MS = 3 * 86400000; // 보낸 뒤 3일
 
   // 업체 켜고 끄기. 업체모름은 다른 업체와 같이 켜지지 않는다
@@ -49,9 +49,31 @@
     });
     return { open: open, sent: sent };
   }
+  // 업체 이름 바꾸기: 사진의 업체와 보냄 기록도 옮긴다. 이미 있는 업체로 바꾸면 합친다
+  // (합칠 때 두 업체 모두 보낸 사진만 보냄으로 남김). 바뀐 사진 목록을 돌려준다
+  function renameCat(photos, from, to) {
+    var out = [];
+    photos.forEach(function (p) {
+      if (p.cats.indexOf(from) < 0) return;
+      var had = p.cats.indexOf(to) >= 0, sent = p.sent || {};
+      var both = had ? (isSent(p, from) && isSent(p, to) ? Math.max(sent[from], sent[to]) : null) : (isSent(p, from) ? sent[from] : null);
+      var cats = []; p.cats.forEach(function (c) { var n = c === from ? to : c; if (cats.indexOf(n) < 0) cats.push(n); });
+      p.cats = cats;
+      delete sent[from]; delete sent[to];
+      if (both !== null) sent[to] = both;
+      p.sent = sent;
+      out.push(p);
+    });
+    return out;
+  }
+  function catsFromPhotos(photos) {
+    var out = [];
+    photos.slice().sort(function (a, b) { return a.at - b.at; }).forEach(function (p) { p.cats.forEach(function (c) { if (c !== UNK && out.indexOf(c) < 0) out.push(c); }); });
+    return out;
+  }
   function markSent(photos, c, now) { photos.forEach(function (p) { if (p.cats.indexOf(c) >= 0) { p.sent = p.sent || {}; p.sent[c] = now; } }); }
   function unmarkSent(photos, c) { photos.forEach(function (p) { if (p.sent) delete p.sent[c]; }); }
-  // 카톡으로 먼저 보내는 글: 업체 이름, 덧붙일 말이 있으면 "금후 - 동림과 겹치는 내용 있음"
+  // 카톡으로 먼저 보내는 글: 업체 이름, 덧붙일 말이 있으면 "업체 - 덧붙일 말"
   function shareText(c, extra) { var x = String(extra || '').replace(/\s+/g, ' ').trim(); return x ? c + ' - ' + x : c; }
   // 공유할 파일 묶음 나누기: canShare가 허락하는 만큼씩 (폰마다 장수·용량 한도가 다름)
   function batches(files, ok, max) {
@@ -68,7 +90,7 @@
     return String(c).replace(/[\\\/:*?"<>|]/g, '_') + '_' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '_' + (i + 1) + '.jpg';
   }
   return { UNK: UNK, DEFAULT_CATS: DEFAULT_CATS, KEEP_MS: KEEP_MS, toggleCat: toggleCat, setCats: setCats, isSent: isSent, deleteAt: deleteAt,
-    expired: expired, groups: groups, markSent: markSent, unmarkSent: unmarkSent, shareText: shareText, batches: batches, fileName: fileName };
+    expired: expired, groups: groups, renameCat: renameCat, catsFromPhotos: catsFromPhotos, markSent: markSent, unmarkSent: unmarkSent, shareText: shareText, batches: batches, fileName: fileName };
 });
 
 // ---------- 화면 (브라우저에서만) ----------
@@ -129,6 +151,8 @@
   function load() {
     return getAll().then(function (all) {
       photos = (all || []).filter(function (p) { return p && p.id && Array.isArray(p.cats); });
+      // 업체 목록을 저장한 적이 없으면(예전 버전) 이미 찍은 사진의 업체로 만든다
+      if (localStorage.getItem(CATS_KEY) === null) saveCats(L.catsFromPhotos(photos));
       var old = L.expired(photos, Date.now());
       if (old.length) { photos = photos.filter(function (p) { return old.indexOf(p.id) < 0; }); return delIds(old); }
     }).then(function () { loaded = true; }, function () { loaded = true; show('사진 저장소를 열지 못했습니다. 크롬을 최신으로 해 주세요.', true); });
@@ -222,6 +246,9 @@
     catList().forEach(function (c) {
       var row = el('div', 'ph-catRow');
       row.appendChild(el('span', 'grow', c));
+      var rn = el('button', 'linkBtn', '이름 바꾸기'); rn.type = 'button';
+      rn.addEventListener('click', function () { renameUI(c); });
+      row.appendChild(rn);
       var x = el('button', 'linkBtn', '지우기'); x.type = 'button';
       x.addEventListener('click', function () {
         if (!confirm('"' + c + '" 업체 버튼을 지울까요?\n이미 찍은 사진은 그대로 남습니다.')) return;
@@ -233,14 +260,31 @@
       box.appendChild(row);
     });
   }
+  function cleanName(v) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 20); }
+  function renameUI(c) {
+    var v = prompt('"' + c + '"의 새 이름', c);
+    if (v === null) return;
+    var to = cleanName(v);
+    if (!to || to === c) return;
+    if (to === UNK) { alert('"' + UNK + '"으로는 바꿀 수 없습니다.'); return; }
+    var list = catList(), merge = list.indexOf(to) >= 0;
+    if (merge && !confirm('"' + to + '" 업체가 이미 있습니다. 합칠까요?')) return;
+    var sel = selCats(); // 목록을 바꾸기 전에 읽어야 바꾼 업체의 선택이 유지된다
+    list = merge ? list.filter(function (y) { return y !== c; }) : list.map(function (y) { return y === c ? to : y; });
+    saveCats(list);
+    saveSel(sel.map(function (y) { return y === c ? to : y; }).filter(function (y, i, a) { return a.indexOf(y) === i; }));
+    var changed = L.renameCat(photos, c, to);
+    (changed.length ? putAll(changed) : Promise.resolve()).then(function () { drawCatList(); refreshChips(); render(); }, saveErr);
+  }
   function addCat() {
-    var name = $('catInput').value.replace(/\s+/g, ' ').trim().slice(0, 20);
+    var name = cleanName($('catInput').value);
     if (!name) { $('catInput').focus(); return; }
     var c = catList();
     if (name !== UNK && c.indexOf(name) < 0) { c.push(name); saveCats(c); }
-    closeDlg('catDlg');
-    var d = catDone; catDone = null;
-    if (d) d(name);
+    var d = catDone;
+    if (!d) { $('catInput').value = ''; drawCatList(); refreshChips(); return; } // 업체 편집에서 넣음: 창은 그대로
+    catDone = null; closeDlg('catDlg');
+    d(name);
   }
 
   // ---------- 카메라 ----------
@@ -512,6 +556,7 @@
       storeShot(f, cats).then(function () { render(); show('사진을 ' + cats.join(' · ') + '에 넣었습니다.'); }, saveErr);
     });
     $('catAdd').addEventListener('click', addCat);
+    $('catEdit').addEventListener('click', function () { openCatDlg(null); });
     $('catInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addCat(); } });
     $('photoDlg').addEventListener('close', closeViewer);
     $('sendDlg').addEventListener('close', function () { if (sending) { sending = null; render(); } }); // 중간에 닫음: 넘긴 묶음은 이미 보냄

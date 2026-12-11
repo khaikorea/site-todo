@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -87,6 +87,7 @@
   </div>
 
   <div id="photoView" hidden>
+    <div class="ph-tools"><button id="catEdit" class="linkBtn" type="button">업체 편집</button></div>
     <div id="photoGroups"></div>
     <p id="photoEmpty" class="empty">보낼 사진이 없습니다. 아래 "사진 찍기"를 누르고 업체를 골라 찍어 보세요.</p>
     <div id="photoSentWrap" hidden>
@@ -205,9 +206,9 @@
 </dialog>
 
 <dialog id="catDlg" class="sheet">
-  <h3>업체 직접입력</h3>
+  <h3>업체 편집</h3>
   <div class="subAddRow"><input id="catInput" type="text" maxlength="20" placeholder="업체 이름" enterkeyhint="done"><button id="catAdd" type="button" class="btn primary">넣기</button></div>
-  <p class="small">넣은 업체는 다음에도 버튼으로 남습니다. 안 쓰는 업체는 아래에서 지우세요.</p>
+  <p class="small">넣은 업체는 다음에도 버튼으로 남습니다. 이름을 바꾸면 이미 찍은 사진도 같이 바뀌고, 지워도 찍은 사진은 남습니다.</p>
   <div id="catList" class="ph-catList"></div>
   <div class="btnRow"><span class="grow"></span><button class="btn" data-close>닫기</button></div>
 </dialog>
@@ -269,10 +270,10 @@
   <div class="btnRow"><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>
 </dialog>
 
-<script src="parser.js?v=29"></script>
-<script src="weather.js?v=29"></script>
-<script src="sky.js?v=29"></script>
-<script src="photos.js?v=29"></script>
-<script src="app.js?v=29"></script>
+<script src="parser.js?v=30"></script>
+<script src="weather.js?v=30"></script>
+<script src="sky.js?v=30"></script>
+<script src="photos.js?v=30"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
