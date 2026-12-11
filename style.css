@@ -474,3 +474,7 @@ body.photo .feedback { bottom: calc(env(safe-area-inset-bottom) + 96px); }
 .ph-tools .linkBtn { font-size: 14px; padding: 10px 4px; }
 .ph-catRow .linkBtn { padding: 6px 4px; font-size: 13px; }
 #impChips { margin: 4px 0 14px; }
+/* 흔들림 */
+.ph-blur { position: absolute; right: 3px; top: 3px; background: #c62828; color: #fff; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 1px 4px; line-height: 1.4; }
+.ph-last.blur { border-color: #ff5252; }
+.ph-shut.wait i { transform: scale(.86); opacity: .75; }

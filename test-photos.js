@@ -68,4 +68,20 @@ assert.deepStrictEqual(rp[1].cats, ['다업체']);
 // 찍은 사진에서 업체 목록 만들기 (업체모름 제외, 처음 나온 순서)
 assert.deepStrictEqual(L.catsFromPhotos([P('a', ['나업체'], {}, 2), P('b', ['가업체', '업체모름'], {}, 1), P('c', ['나업체', '다업체'], {}, 3)]), ['가업체', '나업체', '다업체']);
 assert.deepStrictEqual(L.DEFAULT_CATS, []);
+// 흔들림 판별: 합성 장면(사각형·짧은 선) → 선명/흔들림/민무늬
+(function () {
+  var w = 800, h = 600, seed = 7;
+  var R = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  var g = new Float32Array(w * h).fill(128), k, x, y;
+  for (k = 0; k < 120; k++) { var x0 = R() * w | 0, y0 = R() * h | 0, ww = 5 + R() * 120 | 0, hh = 5 + R() * 80 | 0, v = R() * 255; for (y = y0; y < Math.min(h, y0 + hh); y++) for (x = x0; x < Math.min(w, x0 + ww); x++) g[y * w + x] = v; }
+  for (k = 0; k < 400; k++) { x0 = R() * w | 0; y0 = R() * h | 0; v = R() < 0.5 ? 20 : 235; for (var t = 0; t < 12; t++) if (x0 + t < w) g[y0 * w + x0 + t] = v; }
+  function blur(src, n, dx, dy) { var o = new Float32Array(w * h); for (var yy = 0; yy < h; yy++) for (var xx = 0; xx < w; xx++) { var s = 0, c = 0; for (var q = -(n >> 1); q <= n >> 1; q++) { var X = xx + q * dx, Y = yy + q * dy; if (X >= 0 && X < w && Y >= 0 && Y < h) { s += src[Y * w + X]; c++; } } o[yy * w + xx] = s / c; } return o; }
+  var sharp = blur(blur(g, 3, 1, 0), 3, 0, 1);
+  assert.strictEqual(L.blurCheck(sharp, w, h).blurry, false);
+  assert.strictEqual(L.blurCheck(blur(sharp, 9, 1, 0), w, h).blurry, true);  // 가로로 흔들림
+  assert.strictEqual(L.blurCheck(blur(sharp, 9, 0, 1), w, h).blurry, true);  // 세로로 흔들림
+  assert.strictEqual(L.blurCheck(blur(sharp, 7, 1, 1), w, h).blurry, true);  // 비스듬히
+  var flat = new Float32Array(w * h).fill(120);
+  assert.deepStrictEqual(L.blurCheck(flat, w, h), { score: null, blurry: false }); // 민무늬 벽: 판단 안 함
+})();
 console.log('모두 통과');
