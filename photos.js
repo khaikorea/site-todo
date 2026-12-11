@@ -273,6 +273,7 @@
     list = merge ? list.filter(function (y) { return y !== c; }) : list.map(function (y) { return y === c ? to : y; });
     saveCats(list);
     saveSel(sel.map(function (y) { return y === c ? to : y; }).filter(function (y, i, a) { return a.indexOf(y) === i; }));
+    pickSel = pickSel.map(function (y) { return y === c ? to : y; }).filter(function (y, i, a) { return a.indexOf(y) === i; });
     var changed = L.renameCat(photos, c, to);
     (changed.length ? putAll(changed) : Promise.resolve()).then(function () { drawCatList(); refreshChips(); render(); }, saveErr);
   }
@@ -309,6 +310,7 @@
     clearTimeout(msgTimer); msgTimer = setTimeout(drawCamTop, 4000);
   }
   function refreshChips() {
+    if (pickFiles && $('impDlg').open) drawPick();
     if (!$('cam').hidden) { chipRow($('camChips'), camSel(), camToggle); drawCamTop(); }
     if (viewing) drawViewerChips();
   }
@@ -391,14 +393,14 @@
     c.getContext('2d').drawImage(srcImg, 0, 0, c.width, c.height);
     return new Promise(function (res, rej) { c.toBlob(function (b) { if (b) res(b); else rej(new Error('blob')); }, 'image/jpeg', q); });
   }
-  function storeShot(src, cats) {
+  function storeShot(src, cats, at) {
     return enqueue(function () {
       return toImageSource(src).then(function (img) {
         return scaleTo(img, MAX_SIDE, QUALITY).then(function (big) {
           return scaleTo(img, THUMB, 0.7).then(function (small) { return [big, small]; });
         }).then(function (r) {
           if (img.close) img.close();
-          var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: Date.now(), cats: cats.slice(), sent: {}, blob: r[0], thumb: r[1] };
+          var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: at || Date.now(), cats: cats.slice(), sent: {}, blob: r[0], thumb: r[1] };
           return putP(p).then(function () { photos.push(p); return p; });
         }, function (e) { if (img.close) img.close(); throw e; });
       });
@@ -544,10 +546,61 @@
     show(s.cat + ' 사진 ' + s.n + '장을 카톡으로 넘겼습니다. 아래 "보낸 사진"에 3일 동안 남습니다.');
   }
 
+  // ---------- 사진첩에서 불러오기 ----------
+  // 고른 사진을 앱에 복사해 넣는다 (사진첩 원본은 그대로). 한 장씩 차례로 줄여 저장
+  var pickFiles = null, pickSel = [], importing = 0;
+  function onPick() {
+    var fs = Array.prototype.slice.call(this.files || []).filter(function (f) { return !f.type || /^image\//.test(f.type); });
+    this.value = '';
+    if (!fs.length) return;
+    pickFiles = fs;
+    pickSel = camSel().length ? camSel() : [catList()[0] || UNK];
+    $('impTitle').textContent = '사진첩 사진 ' + fs.length + '장 넣기';
+    drawPick();
+    openDlg('impDlg');
+  }
+  function drawPick() {
+    var have = catList().concat([UNK]);
+    pickSel = pickSel.filter(function (c) { return have.indexOf(c) >= 0; }); // 지운 업체는 선택에서도 뺀다
+    chipRow($('impChips'), pickSel, function (c, forceOn) {
+      pickSel = forceOn && pickSel.indexOf(c) >= 0 ? pickSel : L.toggleCat(pickSel, c);
+      drawPick();
+    });
+    $('impGo').disabled = !pickSel.length;
+    $('impGo').textContent = pickSel.length ? pickFiles.length + '장 넣기' : '업체를 골라 주세요';
+  }
+  function doImport() {
+    var fs = pickFiles, cats = pickSel.slice();
+    if (!fs || !cats.length) return;
+    pickFiles = null; closeDlg('impDlg');
+    saveSel(cats); // 다음에 찍을 때도 같은 업체로
+    importing++;
+    var ok = 0, bad = 0;
+    show('사진 ' + fs.length + '장을 넣는 중…');
+    // 찍은 시각 순서를 지키려고 파일 시각을 쓴다 (없거나 이상하면 지금)
+    fs.sort(function (a, b) { return (a.lastModified || 0) - (b.lastModified || 0); });
+    var chain = Promise.resolve();
+    fs.forEach(function (f) {
+      chain = chain.then(function () {
+        var t = f.lastModified > 0 && f.lastModified <= Date.now() ? f.lastModified : Date.now();
+        return storeShot(f, cats, t).then(function () { ok++; }, function () { bad++; });
+      });
+    });
+    chain.then(function () {
+      importing--;
+      render();
+      show(cats.join(' · ') + '에 사진 ' + ok + '장을 넣었습니다.' + (bad ? ' ' + bad + '장은 열거나 저장하지 못해 빠졌습니다.' : ''), !!bad);
+    });
+  }
+
   // ---------- 연결 ----------
   function init(opt) {
     show = opt.show || show; onCount = opt.onCount || null;
     $('photoShoot').addEventListener('click', openCam);
+    $('photoPick').addEventListener('click', function () { $('pickFile').click(); });
+    $('pickFile').addEventListener('change', onPick);
+    $('impGo').addEventListener('click', doImport);
+    $('impDlg').addEventListener('close', function () { pickFiles = null; });
     $('camDone').addEventListener('click', closeCam);
     $('camShut').addEventListener('click', shoot);
     $('camFile').addEventListener('change', function () {
@@ -570,6 +623,6 @@
     load().then(function () { if (onCount) render(); });
   }
   // 새 버전 자동 새로고침을 미룰 때 쓴다 (찍는 중·저장 중·보내는 중)
-  function busy() { return !$('cam').hidden || shots.length > 0 || !!sending; }
+  function busy() { return !$('cam').hidden || shots.length > 0 || importing > 0 || !!sending; }
   window.Photos = { init: init, render: render, openCam: openCam, busy: busy };
 })();

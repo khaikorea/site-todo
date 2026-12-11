@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -98,7 +98,7 @@
   </div>
 </main>
 
-<div id="photoBar" class="ph-bar"><button id="photoShoot" class="ph-shoot" type="button"><svg><use href="#i-cam"/></svg>사진 찍기</button></div>
+<div id="photoBar" class="ph-bar"><div class="ph-barRow"><button id="photoShoot" class="ph-shoot" type="button"><svg><use href="#i-cam"/></svg>사진 찍기</button><button id="photoPick" class="ph-pick" type="button">사진첩에서</button></div></div>
 
 <div id="cam" class="ph-cam" hidden>
   <video id="camVideo" playsinline muted autoplay></video>
@@ -115,6 +115,7 @@
   </div>
 </div>
 <input id="camFile" type="file" accept="image/*" capture="environment" hidden>
+<input id="pickFile" type="file" accept="image/*" multiple hidden>
 
 <div id="dropbar" class="dropbar" hidden></div>
 
@@ -205,6 +206,13 @@
   <div class="btnRow"><span class="grow"></span><button class="btn" data-close>나중에</button></div>
 </dialog>
 
+<dialog id="impDlg" class="sheet">
+  <h3 id="impTitle">사진첩 사진 넣기</h3>
+  <p class="small">어느 업체 사진인지 골라 주세요 (여러 개 선택 가능). 사진첩의 원본은 그대로 남습니다.</p>
+  <div id="impChips" class="ph-chips"></div>
+  <div class="btnRow"><span class="grow"></span><button class="btn" data-close>취소</button><button id="impGo" class="btn primary" type="button">넣기</button></div>
+</dialog>
+
 <dialog id="catDlg" class="sheet">
   <h3>업체 편집</h3>
   <div class="subAddRow"><input id="catInput" type="text" maxlength="20" placeholder="업체 이름" enterkeyhint="done"><button id="catAdd" type="button" class="btn primary">넣기</button></div>
@@ -270,10 +278,10 @@
   <div class="btnRow"><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>
 </dialog>
 
-<script src="parser.js?v=30"></script>
-<script src="weather.js?v=30"></script>
-<script src="sky.js?v=30"></script>
-<script src="photos.js?v=30"></script>
-<script src="app.js?v=30"></script>
+<script src="parser.js?v=31"></script>
+<script src="weather.js?v=31"></script>
+<script src="sky.js?v=31"></script>
+<script src="photos.js?v=31"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>
