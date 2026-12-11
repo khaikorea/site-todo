@@ -304,6 +304,14 @@ td:first-child { color: var(--accent-ink); font-weight: 600; width: 60%; }
 .s-night  { background: linear-gradient(180deg, #121a3a 0%, #24315e 60%, #3a4570 82%, var(--bg) 100%); }
 .s-night::after { height: 22px; }
 .s-dusk   { background: linear-gradient(180deg, #a9acdf 0%, #f2b49a 50%, #fbdcbc 78%, #f7efe3 100%); }
+.s-dawn   { background: linear-gradient(180deg, #8fa8d8 0%, #c9c3e6 30%, #f7c9c4 58%, #ffe6b8 82%, #f7f1e3 100%); }
+/* 해 뜨는 장면: 해가 조금씩 올라오고 남은 별은 희미하게 */
+.sk-risesun { right: 96px; top: calc(env(safe-area-inset-top) + 10px); width: 58px; height: 58px; animation: skyRise 9s ease-out infinite alternate; }
+.sk-risesun .sk-rays2 { transform-origin: 35px 35px; animation: skyPulse 3.5s ease-in-out infinite; }
+@keyframes skyRise { from { transform: translateY(12px); } to { transform: translateY(0); } }
+@keyframes skyPulse { 50% { opacity: .45; transform: scale(1.08); } }
+.sk-fade { position: absolute; left: 0; right: 0; top: 0; height: 55%; opacity: .55; }
+.top.away .sk-risesun { transform: translateX(-58px); animation: none; }
 /* 해·달: 오른쪽 아이콘(정리·메뉴)을 피해서. 다른 날짜를 볼 땐 "오늘" 버튼만큼 더 왼쪽 */
 .sk-sun { right: 92px; top: calc(env(safe-area-inset-top) + 2px); width: 56px; height: 56px; }
 .sk-sun.sk-half { right: 112px; width: 50px; height: 50px; }

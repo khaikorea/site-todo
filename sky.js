@@ -1,6 +1,6 @@
 // 맨 위 날씨 배경 그림: 지금(또는 그날 정오) 날씨와 해 뜨고 지는 시각으로 장면을 고른다
 //  Sky.pick(day, hour, minuteOfDay) → { kind, time, key } 또는 null
-//  Sky.build(scene) → { cls, dark, dusk, html }
+//  Sky.build(scene) → { cls, dark, dusk(밝은 하늘 위 진한 글자: 아침·해질녘), html }
 (function (root) {
   'use strict';
 
@@ -34,7 +34,8 @@
     if (typeof rise !== 'number') rise = 450;
     if (typeof set !== 'number') set = 1050;
     if (m < rise - 30 || m >= set + 30) return 'night';
-    if (m < rise + 60 || m >= set - 60) return 'dusk';
+    if (m < rise + 60) return 'dawn';   // 아침: 해 뜨는 장면
+    if (m >= set - 60) return 'dusk';   // 저녁: 해 지는 장면
     return 'day';
   }
 
@@ -68,6 +69,13 @@
   }
   function setSun() {
     return '<svg class="sk-setsun" viewBox="0 0 70 70"><circle cx="35" cy="35" r="26" fill="#ff9a62" opacity=".35"/><circle cx="35" cy="35" r="19" fill="#ff8a4c"/></svg>';
+  }
+  // 해 뜨는 장면: 지평선에서 천천히 올라오는 해
+  function riseSun() {
+    var rays = '';
+    for (var i = -3; i <= 3; i++) rays += '<rect x="34" y="0" width="2.4" height="8" rx="1.2" fill="#ffc46b" transform="rotate(' + (i * 22) + ' 35 35)"/>';
+    return '<svg class="sk-risesun" viewBox="0 0 70 70"><g class="sk-rays2">' + rays + '</g><circle cx="35" cy="35" r="24" fill="#ffd27a" opacity=".35"/>' +
+      '<circle cx="35" cy="35" r="17" fill="#ffc24d"/></svg>';
   }
   function stars(r, n) {
     var s = '';
@@ -114,6 +122,11 @@
         if (k === 'snow' || k === 'sleet') h += snow(r, k === 'sleet' ? 22 : 40);
       }
       return { cls: 's-night', dark: true, dusk: false, html: h };
+    }
+    if (sc.time === 'dawn' && (k === 'sun' || k === 'partly')) {
+      // 새벽하늘에 남은 별 몇 개 + 올라오는 해 + 옅은 아침 구름
+      return { cls: 's-dawn', dark: false, dusk: true, html: '<div class="sk-fade">' + stars(r, 7) + '</div>' + inner(riseSun()) +
+        cloud(34, 80, '#fde9e4', 95, 30, .85) + (k === 'partly' ? cloud(4, 96, '#f8e2e6', 75, 55, .9) : '') + cloud(58, 60, '#fff4e6', 80, 10, .8) };
     }
     if (sc.time === 'dusk' && (k === 'sun' || k === 'partly')) {
       return { cls: 's-dusk', dark: false, dusk: true, html: inner(setSun()) + cloud(22, 70, '#f9c1a6', 85, 15, .9) +
