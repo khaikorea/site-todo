@@ -464,3 +464,7 @@ body.photo .feedback { bottom: calc(env(safe-area-inset-bottom) + 96px); }
 .ph-step.skip { opacity: .7; }
 .ph-step.skip .ph-no { background: var(--sunk); color: var(--muted); }
 .ph-sub { border: 1px solid var(--line2); background: var(--surface); border-radius: 999px; padding: 0 14px; min-height: 40px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+.ph-step.col { flex-wrap: wrap; }
+.ph-extra { flex: 1 1 100%; min-width: 0; font: inherit; font-size: 16px; padding: 9px 11px; border: 1px solid var(--line2); border-radius: 10px; background: var(--surface); color: var(--ink); }
+.ph-extra:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.ph-step.col .ph-skip { margin-top: 0; }

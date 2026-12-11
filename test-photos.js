@@ -43,6 +43,9 @@ L.unmarkSent(q, '금후'); assert.strictEqual(L.isSent(q[0], '금후'), false);
 // 보내는 글 = 업체 이름만
 assert.strictEqual(L.shareText('금후'), '금후');
 assert.strictEqual(L.shareText('업체모름'), '업체모름');
+assert.strictEqual(L.shareText('금후', '동림과 겹치는 내용 있음'), '금후 - 동림과 겹치는 내용 있음');
+assert.strictEqual(L.shareText('금후', '  '), '금후');
+assert.strictEqual(L.shareText('금후', ' 2층\n 계단 '), '금후 - 2층 계단');
 
 // 묶음 나누기
 var f = [1, 2, 3, 4, 5, 6, 7];
