@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -101,16 +101,18 @@
 <dialog id="editDlg" class="sheet">
   <h3 id="editTitle">수정</h3>
   <label class="fld">내용<textarea id="editText" rows="2"></textarea></label>
-  <div class="toggles">
+  <label id="editLinkWrap" class="fld">참고링크<input id="editLink" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://… (쇼핑몰·제품 주소)"></label>
+  <div id="editToggles" class="toggles">
     <button id="editImportant" class="toggle imp" aria-pressed="false"><svg><use href="#i-star"/></svg>중요</button>
     <button id="editSafety" class="toggle safe" aria-pressed="false"><svg><use href="#i-shield"/></svg>안전 업무</button>
   </div>
-  <div class="fld">세부 작업
+  <div id="editSubsWrap" class="fld">세부 작업
     <div id="editSubs" class="subList"></div>
     <div class="subAddRow"><input id="subNew" type="text" placeholder="세부 작업 추가" enterkeyhint="done"><button id="subAdd" type="button" class="btn">추가</button></div>
   </div>
   <label class="fld">메모 <span class="muted">규격·수량·업체·위치</span><textarea id="editMemo" rows="2"></textarea></label>
-  <label class="fld"><span id="editDateLabel">날짜</span><input id="editDate" type="date"></label>
+  <label id="editReasonWrap" class="fld">구매사유<textarea id="editReason" rows="2"></textarea></label>
+  <label id="editDateWrap" class="fld"><span id="editDateLabel">날짜</span><input id="editDate" type="date"></label>
   <button id="editNext" class="btn nextBtn" type="button">내일 목록에 추가</button>
   <button id="editLater" class="btn nextBtn laterBtn" type="button">나중에 할 일로</button>
   <div class="btnRow">
@@ -212,8 +214,8 @@
   <div class="btnRow"><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>
 </dialog>
 
-<script src="parser.js?v=23"></script>
-<script src="weather.js?v=23"></script>
-<script src="app.js?v=23"></script>
+<script src="parser.js?v=24"></script>
+<script src="weather.js?v=24"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

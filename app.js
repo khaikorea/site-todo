@@ -63,7 +63,7 @@
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '23';
+  var APP_VER = '24';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -223,6 +223,26 @@
   $('doneToggle').addEventListener('click', function () { toggleSection('done'); });
   $('matDoneToggle').addEventListener('click', function () { toggleSection('mat'); });
 
+  // 참고링크: http(s) 주소만. 'www.…'처럼 쓰면 https://를 붙인다
+  function normLink(v) {
+    v = String(v || '').trim(); if (!v) return '';
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = 'https://' + v;
+    try { var u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.indexOf('.') > 0 ? u.href : ''; } catch (e) { return ''; }
+  }
+  function linkHost(v) { try { return new URL(v).hostname.replace(/^www\./, ''); } catch (e) { return v; } }
+  // 자재 줄: 내용 / 구매사유 / 메모 / 참고링크
+  function matBody(body, l1, it) {
+    l1.appendChild(el('span', 't', it.text));
+    body.appendChild(l1);
+    if (typeof it.reason === 'string' && it.reason) { var rs = el('div', 'memo reason'); rs.appendChild(el('b', null, '사유 ')); rs.appendChild(document.createTextNode(it.reason)); body.appendChild(rs); }
+    if (it.memo) body.appendChild(el('div', 'memo', it.memo));
+    var href = typeof it.link === 'string' ? normLink(it.link) : ''; // 백업으로 들어온 값도 다시 검사 (http/https만)
+    if (href) {
+      var a = el('a', 'lnk', '🔗 ' + linkHost(href)); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.addEventListener('click', function (e) { e.stopPropagation(); }); // 링크는 수정창 대신 주소를 연다
+      body.appendChild(a);
+    }
+  }
   // 구분선 줄: 손잡이로 옮기고 ✕로 지운다
   function dividerRow(it, list) {
     var li = el('li', 'item divider' + (it.id === flashId ? ' flash' : ''));
@@ -246,7 +266,7 @@
     var tk = todayKey();
     items.forEach(function (it) {
       if (it.div) { ul.appendChild(dividerRow(it, list)); return; }
-      var li = el('li', 'item' + (it.important ? ' imp' : '') + (it.id === flashId ? ' flash' : '') + (it.id === doneFlashId ? ' justDone' : ''));
+      var li = el('li', 'item' + (it.important && list !== 'mat' ? ' imp' : '') + (it.id === flashId ? ' flash' : '') + (it.id === doneFlashId ? ' justDone' : ''));
       li.dataset.id = it.id;
       var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '끌어서 옮기기');
       if (!it.done) bindLongPress(li, it, list);
@@ -259,6 +279,7 @@
       var body = el('div', 'body');
       var l1 = el('div', 'line1');
       l1.appendChild(el('span', 'no', it.n));
+      if (list === 'mat') { matBody(body, l1, it); body.addEventListener('click', function () { openEdit(list, it); }); li.append(grip, chk, body); ul.appendChild(li); return; }
       if (it.important) { var st = el('span', 'tag star'); st.appendChild(svg('i-star')); st.setAttribute('aria-label', '중요'); l1.appendChild(st); }
       l1.appendChild(el('span', 't', it.text));
       if (it.safety) { var sf = el('span', 'tag safe'); sf.appendChild(svg('i-shield')); sf.appendChild(document.createTextNode('안전')); l1.appendChild(sf); }
@@ -637,6 +658,9 @@
       show('• 나중에 할 일 추가: ' + (lv.important ? '★ ' : '') + (lv.safety ? '[안전] ' : '') + lv.text + ' (매일 목록 아래에 보입니다)', false, true, heard);
       return;
     }
+    if (list === 'mat' && /^(important|unimportant|safety|unsafety|sub|subdone|subundo|subdel)$/.test(cmd.type)) {
+      show('자재 목록은 내용·참고링크·메모·구매사유만 씁니다. 글자를 눌러 고쳐 주세요.', true, false, heard); return;
+    }
     if (cmd.type === 'later' && list === 'mat') { show('자재 목록은 나중에 할 일로 옮길 수 없습니다. 할 일 탭에서 해 주세요.', true, false, heard); return; }
     if (cmd.type === 'add') {
       snapshot();
@@ -646,9 +670,9 @@
       var tags = (it.important ? '★ ' : '') + (it.safety ? '[안전] ' : '');
       if (list === 'mat') {
         it.n = nextNum(state.mat.items); it.order = nextOrder(state.mat.items.filter(function (i) { return !i.done; }));
-        if (cmd.dateSaid) it.needBy = cmd.dateSaid;
+        delete it.important; delete it.safety; // 자재는 내용·참고링크·메모·구매사유만
         state.mat.items.push(it);
-        msg = '✔ 자재 ' + it.n + '번 추가: ' + tags + it.text + (it.needBy ? ' (' + shortName(it.needBy) + '까지)' : '');
+        msg = '✔ 자재 ' + it.n + '번 추가: ' + it.text + ' (글자를 눌러 링크·사유 입력)';
       } else {
         var d = day(cmd.date);
         it.n = nextNum(d.items); it.order = nextOrder(d.items.filter(function (i) { return !i.done; }));
@@ -743,6 +767,10 @@
     $('editTitle').textContent = list === 'later' ? '나중에 할 일 수정' : (list === 'mat' ? '자재 ' : '') + it.n + '번 수정';
     $('editText').value = it.text;
     $('editMemo').value = it.memo || '';
+    var isMat = list === 'mat'; // 자재: 내용·참고링크·메모·구매사유만
+    $('editLinkWrap').hidden = $('editReasonWrap').hidden = !isMat;
+    $('editToggles').hidden = $('editSubsWrap').hidden = $('editDateWrap').hidden = isMat;
+    $('editLink').value = it.link || ''; $('editReason').value = it.reason || '';
     setPressed($('editImportant'), !!it.important);
     setPressed($('editSafety'), !!it.safety);
     $('editDateLabel').textContent = list === 'mat' ? '필요일 (없으면 비워 두기)' : list === 'later' ? '날짜 (고르면 그 날 할 일로 옮겨짐)' : '날짜 (바꾸면 그 날로 옮겨짐)';
@@ -781,10 +809,19 @@
     var text = $('editText').value.trim();
     if (!it) { closeDlg($('editDlg')); return; }
     if (!text) { $('editText').focus(); return; }
+    var lk = normLink($('editLink').value);
+    if (editing.list === 'mat' && $('editLink').value.trim() && !lk) { $('editLink').focus(); show('참고링크는 인터넷 주소(https://…)로 넣어 주세요.', true); return; } // 아무것도 바꾸기 전에 검사
     snapshot();
     it.text = text;
     var memo = $('editMemo').value.trim();
     if (memo) it.memo = memo; else delete it.memo;
+    if (editing.list === 'mat') {
+      var rs = $('editReason').value.trim();
+      if (lk) it.link = lk; else delete it.link;
+      if (rs) it.reason = rs; else delete it.reason;
+      save(); flashId = it.id; closeDlg($('editDlg')); editing = null; render();
+      show('✎ 자재 ' + it.n + '번 수정했습니다.', false, true); return;
+    }
     if (isPressed($('editImportant'))) it.important = true; else delete it.important;
     if (isPressed($('editSafety'))) it.safety = true; else delete it.safety;
     var pendingSub = $('subNew').value.trim();
@@ -994,9 +1031,10 @@
     var pend = state.mat.items.filter(function (i) { return !i.done && !i.div; }).sort(function (a, b) { return ord(a) - ord(b); });
     var lines = ['[자재 구매 신청] ' + longLabel(todayKey())];
     pend.forEach(function (i, idx) {
-      lines.push((idx + 1) + '. ' + (i.important ? '[중요] ' : '') + i.text + (i.needBy ? ' (' + shortDate(i.needBy) + '까지)' : ''));
-      (i.subs || []).forEach(function (sb) { lines.push('   · ' + sb.text); });
-      if (i.memo) lines.push('   - ' + i.memo.replace(/\n/g, ' / '));
+      lines.push((idx + 1) + '. ' + i.text);
+      if (typeof i.reason === 'string' && i.reason) lines.push('   - 사유: ' + i.reason.replace(/\n/g, ' / '));
+      if (typeof i.memo === 'string' && i.memo) lines.push('   - 메모: ' + i.memo.replace(/\n/g, ' / '));
+      var lk2 = typeof i.link === 'string' ? normLink(i.link) : ''; if (lk2) lines.push('   - 링크: ' + lk2);
     });
     var text = lines.join('\n');
     if (navigator.share) navigator.share({ text: text }).catch(function () {});
@@ -1120,6 +1158,7 @@
   function validItems(arr) {
     return Array.isArray(arr) && arr.every(function (i) {
       return i && typeof i.text === 'string' && typeof i.n === 'number' &&
+        ['memo', 'link', 'reason'].every(function (k) { return i[k] === undefined || typeof i[k] === 'string'; }) &&
         (i.subs === undefined || (Array.isArray(i.subs) && i.subs.every(function (x) { return x && typeof x.text === 'string'; })));
     });
   }

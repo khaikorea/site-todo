@@ -285,4 +285,7 @@ td:first-child { color: var(--accent-ink); font-weight: 600; width: 60%; }
 @keyframes jdFg { from { color: #fff; } }
 .item.justDone { animation: jdBg 1.8s ease-in .15s backwards; }
 .item.justDone .t, .item.justDone .no, .item.justDone .memo, .item.justDone .subt, .item.justDone .subno, .item.justDone .subcnt { animation: jdFg 1.8s ease-in .15s backwards; }
+/* 자재: 구매사유·참고링크 */
+.memo.reason b { font-weight: 700; color: var(--ink2); }
+.lnk { display: inline-block; margin-top: 2px; font-size: 13px; color: var(--accent-ink); text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
