@@ -63,7 +63,7 @@
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '21';
+  var APP_VER = '22';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -105,9 +105,10 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 
   // ---------- 그리기 ----------
-  var flashId = null;
+  var flashId = null, doneFlashId = null; // doneFlashId: 방금 완료한 항목 (검정→원래색으로 천천히)
   var collapsed = JSON.parse(localStorage.getItem('voiceTodo.collapsed') || '{"done":false,"mat":true}');
   function render() {
+    cancelLp();
     var tk = todayKey();
     document.body.classList.toggle('mat', tab === 'mat');
     $('tabTodo').classList.toggle('on', tab === 'todo');
@@ -154,7 +155,7 @@
       $('matDoneCount').textContent = fin.length;
       $('matDoneToggle').classList.toggle('closed', !!collapsed.mat);
     }
-    flashId = null;
+    flashId = null; doneFlashId = null;
   }
   // 나중에 할 일: 번호 없이 점(•)으로, 어느 날을 보든 할 일 아래에 고정
   function renderLater() {
@@ -167,8 +168,12 @@
       li.dataset.id = it.id;
       var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '끌어서 옮기기');
       grip.addEventListener('pointerdown', function (e) { startDrag(e, li, it, 'later'); });
+      bindLongPress(li, it, 'later');
       var chk = el('button', 'chk'); chk.appendChild(svg('i-check')); chk.setAttribute('aria-label', it.text + ' 완료');
-      chk.addEventListener('click', function () { completeLater(it); });
+      chk.addEventListener('click', function () { celebrate(li, function () {
+        var cur = state.later.items.filter(function (x) { return x.id === it.id; })[0]; // 그 사이 다시 불러왔어도 지금 데이터로
+        if (cur) completeLater(cur); else render();
+      }); });
       var body = el('div', 'body'), l1 = el('div', 'line1');
       if (it.important) { var st = el('span', 'tag star'); st.appendChild(svg('i-star')); st.setAttribute('aria-label', '중요'); l1.appendChild(st); }
       l1.appendChild(el('span', 't', it.text));
@@ -187,7 +192,7 @@
     snapshot();
     var tk = todayKey(), c = fromLater(it, tk);
     c.done = true; c.doneAt = Date.now();
-    save(); flashId = c.id; render();
+    save(); doneFlashId = c.id; render();
     show('✔ 나중에 할 일 완료: ' + c.text + (viewDate === tk ? ' (오늘 완료 목록에 기록)' : ' (오늘 날짜 완료 목록에 기록)'), false, true);
   }
   // 할 일 → 나중에 할 일 (번호 목록에서 빠짐)
@@ -225,6 +230,7 @@
     li.dataset.id = it.id;
     var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '구분선 끌어서 옮기기');
     grip.addEventListener('pointerdown', function (e) { startDrag(e, li, it, list); });
+    bindLongPress(li, it, list);
     var line = el('span', 'divLine');
     var del = el('button', 'divDel', '✕'); del.setAttribute('aria-label', '구분선 지우기');
     del.addEventListener('click', function () {
@@ -242,13 +248,16 @@
     var tk = todayKey();
     items.forEach(function (it) {
       if (it.div) { ul.appendChild(dividerRow(it, list)); return; }
-      var li = el('li', 'item' + (it.important ? ' imp' : '') + (it.id === flashId ? ' flash' : ''));
+      var li = el('li', 'item' + (it.important ? ' imp' : '') + (it.id === flashId ? ' flash' : '') + (it.id === doneFlashId ? ' justDone' : ''));
       li.dataset.id = it.id;
       var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '끌어서 옮기기');
-      if (!it.done) grip.addEventListener('pointerdown', function (e) { startDrag(e, li, it, list); });
+      if (!it.done) { grip.addEventListener('pointerdown', function (e) { startDrag(e, li, it, list); }); bindLongPress(li, it, list); }
       var chk = el('button', 'chk'); chk.appendChild(svg('i-check'));
       chk.setAttribute('aria-label', it.n + '번 ' + (it.done ? '완료 취소' : '완료'));
-      chk.addEventListener('click', function () { act({ type: it.done ? 'uncomplete' : 'complete', list: list, date: viewDate, n: it.n }, null); });
+      chk.addEventListener('click', function () {
+        var c = { type: it.done ? 'uncomplete' : 'complete', list: list, date: viewDate, n: it.n };
+        if (it.done) act(c, null); else celebrate(li, function () { act(c, null); });
+      });
       var body = el('div', 'body');
       var l1 = el('div', 'line1');
       l1.appendChild(el('span', 'no', it.n));
@@ -464,6 +473,42 @@
     return out;
   }
   var pending = null; // 손잡이를 누른 상태 (아직 드래그 전)
+  // 완료 순간: 그 줄이 검정 바탕·흰 글씨로 바뀐 뒤 완료 목록으로 넘어간다
+  function celebrate(li, then) {
+    if (li.dataset.busy) return; li.dataset.busy = '1';
+    li.classList.add('celebrate');
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch (x) {}
+    setTimeout(then, 380);
+  }
+  // 줄 아무 데나 길게 누르면(0.35초) 끌어서 옮기기 시작. 그 전에 손가락이 움직이면 그냥 스크롤
+  var lp = null, lastDragEnd = 0;
+  function bindLongPress(li, it, list) {
+    li.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    li.addEventListener('pointerdown', function (e) {
+      if (drag || pending || (e.button !== undefined && e.button !== 0)) return;
+      if (e.target.closest('button, a, input, .grip')) return; // 체크·✕·손잡이는 원래 동작
+      cancelLp();
+      var x0 = e.clientX, y0 = e.clientY;
+      lp = { pid: e.pointerId, x: x0, y: y0, li: li, timer: setTimeout(function () {
+        var p = lp; lp = null;
+        if (p) p.li.classList.remove('pressing');
+        if (!p || drag || !li.isConnected) return; // 그 사이 화면이 다시 그려졌으면 취소
+        if (navigator.vibrate) try { navigator.vibrate(15); } catch (x) {}
+        beginDrag({ e0: { x: x0, y: y0 }, li: li, it: it, list: list, pid: p.pid }, null);
+      }, 350) };
+      li.classList.add('pressing');
+    });
+  }
+  function cancelLp() { if (lp) { clearTimeout(lp.timer); lp.li.classList.remove('pressing'); lp = null; } }
+  document.addEventListener('pointermove', function (e) {
+    if (lp && e.pointerId === lp.pid && Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) > 8) cancelLp();
+  });
+  document.addEventListener('pointerup', cancelLp);
+  document.addEventListener('pointercancel', cancelLp);
+  // 끄는 동안에는 화면이 스크롤되지 않게
+  document.addEventListener('touchmove', function (e) { if (drag && e.cancelable) e.preventDefault(); }, { passive: false });
+  // 끌기를 끝낸 직후의 '누름'은 수정창을 열지 않게
+  document.addEventListener('click', function (e) { if (Date.now() - lastDragEnd < 400 && !e.target.closest('#undoBtn')) { e.stopPropagation(); e.preventDefault(); } }, true);
   function startDrag(e, li, it, list) {
     if (e.button !== undefined && e.button !== 0) return;
     e.preventDefault();
@@ -472,10 +517,12 @@
   }
   function beginDrag(p, e) {
     var li = p.li, it = p.it, list = p.list;
+    if (!li.isConnected) return;
     var rect = li.getBoundingClientRect();
-    var ghost = li.cloneNode(true); ghost.classList.add('ghost'); ghost.classList.remove('flash');
+    var ghost = li.cloneNode(true); ghost.classList.add('ghost'); ghost.classList.remove('flash', 'pressing', 'justDone');
     ghost.style.width = rect.width + 'px'; ghost.style.left = rect.left + 'px'; ghost.style.top = rect.top + 'px';
     document.body.appendChild(ghost);
+    li.classList.remove('pressing');
     li.classList.add('placeholder');
     document.body.classList.add('dragging');
     var bar = $('dropbar'); bar.textContent = '';
@@ -506,20 +553,42 @@
     if (drop || (target && target.closest && target.closest('#dropbar'))) return;
     // 같은 목록 안에서 자리 찾기
     var sibs = Array.prototype.filter.call(drag.ul.children, function (x) { return x !== drag.li; });
-    var placed = false;
+    var ref = null, found = false;
     for (var i = 0; i < sibs.length; i++) {
-      var r = sibs[i].getBoundingClientRect();
-      if (e.clientY < r.top + r.height / 2) { if (sibs[i].previousSibling !== drag.li) drag.ul.insertBefore(drag.li, sibs[i]); placed = true; break; }
+      var r = sibs[i].getBoundingClientRect(), tf = getComputedStyle(sibs[i]).transform;
+      var dy = tf && tf !== 'none' ? new DOMMatrixReadOnly(tf).m42 : 0; // 미끄러지는 중인 줄은 도착할 자리로 계산
+      if (e.clientY < r.top - dy + r.height / 2) { ref = sibs[i]; found = true; break; }
     }
-    if (!placed && drag.ul.lastChild !== drag.li) drag.ul.appendChild(drag.li);
+    if (found ? drag.li.nextSibling !== ref : drag.ul.lastChild !== drag.li) slideTo(drag.ul, drag.li, ref);
     // 화면 끝에 가까우면 자동 스크롤
     if (e.clientY < 140) window.scrollBy(0, -8); else if (e.clientY > window.innerHeight - 150) window.scrollBy(0, 8);
+  }
+  // 자리가 바뀌면 다른 줄들이 '착' 미끄러져 맞춰진다 (FLIP)
+  function slideTo(ul, li, ref) {
+    var kids = Array.prototype.slice.call(ul.children), before = kids.map(function (k) { return k.getBoundingClientRect().top; });
+    if (ref) ul.insertBefore(li, ref); else ul.appendChild(li);
+    kids.forEach(function (k, i) {
+      var d = before[i] - k.getBoundingClientRect().top;
+      if (!d) return;
+      k.style.transition = 'none'; k.style.transform = 'translateY(' + d + 'px)';
+      k.getBoundingClientRect();
+      k.style.transition = 'transform .17s cubic-bezier(.2,.8,.3,1)'; k.style.transform = '';
+    });
+    if (navigator.vibrate) try { navigator.vibrate(4); } catch (x) {}
   }
   function endDrag(e) {
     if (pending && e && e.pointerId === pending.pid) pending = null;
     if (!drag || (e && e.pointerId !== drag.pid)) return;
-    var d = drag; drag = null;
-    d.ghost.remove(); d.li.classList.remove('placeholder');
+    var d = drag; drag = null; lastDragEnd = Date.now();
+    var g = d.ghost;
+    if (d.over || (e && e.type === 'pointercancel')) g.remove();
+    else { // 놓은 자리로 '착' 내려앉기
+      var to = d.li.getBoundingClientRect();
+      g.style.transition = 'top .15s ease-out, left .15s ease-out, transform .15s ease-out, box-shadow .15s';
+      g.style.top = to.top + 'px'; g.style.left = to.left + 'px'; g.classList.add('settle');
+      setTimeout(function () { g.remove(); }, 170);
+    }
+    d.li.classList.remove('placeholder');
     document.body.classList.remove('dragging');
     $('dropbar').hidden = true;
     if (e && e.type === 'pointercancel') { render(); return; }
@@ -623,7 +692,7 @@
     var pre = list === 'mat' ? '자재 ' : '', m;
     if (cmd.type === 'complete') {
       if (item.done) m = pre + cmd.n + '번은 이미 ' + (list === 'mat' ? '신청 완료' : '완료') + '되어 있습니다.';
-      else { item.done = true; item.doneAt = Date.now(); m = '✔ ' + pre + cmd.n + '번 ' + (list === 'mat' ? '신청 완료' : '완료') + ': ' + item.text; }
+      else { item.done = true; item.doneAt = Date.now(); doneFlashId = item.id; m = '✔ ' + pre + cmd.n + '번 ' + (list === 'mat' ? '신청 완료' : '완료') + ': ' + item.text; }
     } else if (cmd.type === 'uncomplete') {
       if (!item.done) m = pre + cmd.n + '번은 아직 완료 전입니다.';
       else { item.done = false; delete item.doneAt; item.order = nextOrder(items.filter(function (i) { return !i.done; })); m = '↩ ' + pre + cmd.n + '번 완료 취소: ' + item.text; }
@@ -921,7 +990,7 @@
   var sx = null, sy = null, mainEl = document.querySelector('main');
   mainEl.addEventListener('touchstart', function (e) { if (drag) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
   mainEl.addEventListener('touchend', function (e) {
-    if (sx === null || drag) { sx = null; return; }
+    if (sx === null || drag || Date.now() - lastDragEnd < 400) { sx = null; return; }
     var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
     if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.8) shift(dx < 0 ? 1 : -1);
     sx = null;
