@@ -89,7 +89,7 @@ body.mat .wx { display: none; }
 .item.imp::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--star); }
 .item.flash { animation: flash 1.4s ease; }
 @keyframes flash { 0% { background: #fde9cf; } 100% { } }
-.grip { width: 24px; height: 26px; display: grid; place-items: center; color: #c4c0b5; touch-action: none; cursor: grab; flex: none; }
+.grip { width: 24px; height: 26px; display: grid; place-items: center; color: #c4c0b5; cursor: grab; flex: none; }
 .grip svg { width: 16px; height: 16px; }
 .done .grip { visibility: hidden; }
 .chk { width: 22px; height: 22px; margin-top: 2px; border-radius: 50%; border: 1.6px solid #c9c5ba; display: grid; place-items: center; flex: none; color: #fff; }

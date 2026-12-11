@@ -63,7 +63,7 @@
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '22';
+  var APP_VER = '23';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -167,7 +167,6 @@
       var li = el('li', 'item later' + (it.important ? ' imp' : '') + (it.id === flashId ? ' flash' : ''));
       li.dataset.id = it.id;
       var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '끌어서 옮기기');
-      grip.addEventListener('pointerdown', function (e) { startDrag(e, li, it, 'later'); });
       bindLongPress(li, it, 'later');
       var chk = el('button', 'chk'); chk.appendChild(svg('i-check')); chk.setAttribute('aria-label', it.text + ' 완료');
       chk.addEventListener('click', function () { celebrate(li, function () {
@@ -229,7 +228,6 @@
     var li = el('li', 'item divider' + (it.id === flashId ? ' flash' : ''));
     li.dataset.id = it.id;
     var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '구분선 끌어서 옮기기');
-    grip.addEventListener('pointerdown', function (e) { startDrag(e, li, it, list); });
     bindLongPress(li, it, list);
     var line = el('span', 'divLine');
     var del = el('button', 'divDel', '✕'); del.setAttribute('aria-label', '구분선 지우기');
@@ -251,7 +249,7 @@
       var li = el('li', 'item' + (it.important ? ' imp' : '') + (it.id === flashId ? ' flash' : '') + (it.id === doneFlashId ? ' justDone' : ''));
       li.dataset.id = it.id;
       var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '끌어서 옮기기');
-      if (!it.done) { grip.addEventListener('pointerdown', function (e) { startDrag(e, li, it, list); }); bindLongPress(li, it, list); }
+      if (!it.done) bindLongPress(li, it, list);
       var chk = el('button', 'chk'); chk.appendChild(svg('i-check'));
       chk.setAttribute('aria-label', it.n + '번 ' + (it.done ? '완료 취소' : '완료'));
       chk.addEventListener('click', function () {
@@ -472,7 +470,6 @@
     push(P.addDays(viewDate, 1)); push(P.addDays(viewDate, 2));
     return out;
   }
-  var pending = null; // 손잡이를 누른 상태 (아직 드래그 전)
   // 완료 순간: 그 줄이 검정 바탕·흰 글씨로 바뀐 뒤 완료 목록으로 넘어간다
   function celebrate(li, then) {
     if (li.dataset.busy) return; li.dataset.busy = '1';
@@ -480,13 +477,15 @@
     if (navigator.vibrate) try { navigator.vibrate(12); } catch (x) {}
     setTimeout(then, 380);
   }
-  // 줄 아무 데나 길게 누르면(0.35초) 끌어서 옮기기 시작. 그 전에 손가락이 움직이면 그냥 스크롤
+  // 스쳐서 잘못 옮겨지지 않게: 손잡이는 0.25초, 줄은 0.5초 가만히 눌러야 끌기 시작.
+  // 그 전에 손가락이 조금이라도(8px) 움직이면 그냥 스크롤로 본다
   var lp = null, lastDragEnd = 0;
   function bindLongPress(li, it, list) {
     li.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     li.addEventListener('pointerdown', function (e) {
-      if (drag || pending || (e.button !== undefined && e.button !== 0)) return;
-      if (e.target.closest('button, a, input, .grip')) return; // 체크·✕·손잡이는 원래 동작
+      if (drag || (e.button !== undefined && e.button !== 0)) return;
+      if (e.target.closest('button, a, input')) return; // 체크·✕는 원래 동작
+      var hold = e.target.closest('.grip') ? 250 : 500;
       cancelLp();
       var x0 = e.clientX, y0 = e.clientY;
       lp = { pid: e.pointerId, x: x0, y: y0, li: li, timer: setTimeout(function () {
@@ -495,7 +494,7 @@
         if (!p || drag || !li.isConnected) return; // 그 사이 화면이 다시 그려졌으면 취소
         if (navigator.vibrate) try { navigator.vibrate(15); } catch (x) {}
         beginDrag({ e0: { x: x0, y: y0 }, li: li, it: it, list: list, pid: p.pid }, null);
-      }, 350) };
+      }, hold) };
       li.classList.add('pressing');
     });
   }
@@ -509,12 +508,6 @@
   document.addEventListener('touchmove', function (e) { if (drag && e.cancelable) e.preventDefault(); }, { passive: false });
   // 끌기를 끝낸 직후의 '누름'은 수정창을 열지 않게
   document.addEventListener('click', function (e) { if (Date.now() - lastDragEnd < 400 && !e.target.closest('#undoBtn')) { e.stopPropagation(); e.preventDefault(); } }, true);
-  function startDrag(e, li, it, list) {
-    if (e.button !== undefined && e.button !== 0) return;
-    e.preventDefault();
-    pending = { e0: { x: e.clientX, y: e.clientY }, li: li, it: it, list: list, pid: e.pointerId, target: e.target };
-    try { e.target.setPointerCapture(e.pointerId); } catch (x) {}
-  }
   function beginDrag(p, e) {
     var li = p.li, it = p.it, list = p.list;
     if (!li.isConnected) return;
@@ -536,28 +529,29 @@
       bar.hidden = false;
     }
     var before = Array.prototype.map.call(li.parentNode.children, function (x) { return x.dataset.id; }).join(',');
-    drag = { li: li, it: it, list: list, ghost: ghost, dy: p.e0.y - rect.top, ul: li.parentNode, over: null, pid: p.pid, before: before };
+    drag = { li: li, it: it, list: list, ghost: ghost, dy: p.e0.y - rect.top, ul: li.parentNode, over: null, pid: p.pid, before: before, y0: p.e0.y, moved: false };
   }
   function onDragMove(e) {
-    if (pending && !drag && e.pointerId === pending.pid) {
-      if (Math.abs(e.clientX - pending.e0.x) + Math.abs(e.clientY - pending.e0.y) < 6) return;
-      var p = pending; pending = null; beginDrag(p, e);
-    }
     if (!drag || e.pointerId !== drag.pid) return;
     e.preventDefault();
     drag.ghost.style.top = (e.clientY - drag.dy) + 'px';
+    // 끌기 시작 후 14px 넘게 움직이기 전에는 자리를 바꾸지 않는다 (길게 누르고 손가락이 살짝 떨려도 그대로)
+    if (!drag.moved) { if (Math.abs(e.clientY - drag.y0) < 14) return; drag.moved = true; }
     var target = document.elementFromPoint(e.clientX, e.clientY);
     var drop = target && target.closest && target.closest('.drop');
     Array.prototype.forEach.call($('dropbar').children, function (d) { d.classList.toggle('over', d === drop); });
     drag.over = drop ? drop.dataset.date : null;
     if (drop || (target && target.closest && target.closest('#dropbar'))) return;
     // 같은 목록 안에서 자리 찾기
-    var sibs = Array.prototype.filter.call(drag.ul.children, function (x) { return x !== drag.li; });
+    var kids = Array.prototype.slice.call(drag.ul.children), pi = kids.indexOf(drag.li);
+    var sibs = kids.filter(function (x) { return x !== drag.li; });
     var ref = null, found = false;
     for (var i = 0; i < sibs.length; i++) {
       var r = sibs[i].getBoundingClientRect(), tf = getComputedStyle(sibs[i]).transform;
       var dy = tf && tf !== 'none' ? new DOMMatrixReadOnly(tf).m42 : 0; // 미끄러지는 중인 줄은 도착할 자리로 계산
-      if (e.clientY < r.top - dy + r.height / 2) { ref = sibs[i]; found = true; break; }
+      // 여유: 옆 줄의 가운데를 줄 높이의 25%만큼 더 넘어가야 자리를 바꾼다 (경계에서 왔다 갔다 하지 않게)
+      var m = r.height * 0.25, below = kids.indexOf(sibs[i]) > pi;
+      if (e.clientY < r.top - dy + r.height / 2 + (below ? m : -m)) { ref = sibs[i]; found = true; break; }
     }
     if (found ? drag.li.nextSibling !== ref : drag.ul.lastChild !== drag.li) slideTo(drag.ul, drag.li, ref);
     // 화면 끝에 가까우면 자동 스크롤
@@ -577,7 +571,6 @@
     if (navigator.vibrate) try { navigator.vibrate(4); } catch (x) {}
   }
   function endDrag(e) {
-    if (pending && e && e.pointerId === pending.pid) pending = null;
     if (!drag || (e && e.pointerId !== drag.pid)) return;
     var d = drag; drag = null; lastDragEnd = Date.now();
     var g = d.ghost;
