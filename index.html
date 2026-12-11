@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -28,6 +28,7 @@
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z" fill="currentColor"/><circle cx="12" cy="10" r="2.4" fill="#fff"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 3.5l3 .5 1.2 3.6-2 1.5a12 12 0 006.1 6.1l1.5-2 3.6 1.2.5 3a2 2 0 01-2 2.1A16.5 16.5 0 014.5 5.5a2 2 0 012.1-2z" fill="currentColor"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 80 44"><path d="M18 42a13 13 0 01-2-25.8A17 17 0 0149 11a12 12 0 0118 9.5A11 11 0 0166 42z"/></symbol>
 </svg>
 
@@ -58,6 +59,7 @@
   <nav class="seg" role="tablist">
     <button id="tabTodo" class="on" role="tab">할 일 <span id="todoBadge" class="cnt"></span></button>
     <button id="tabMat" role="tab">자재 신청 <span id="matBadge" class="cnt"></span></button>
+    <button id="tabPhoto" role="tab">사진 <span id="photoBadge" class="cnt"></span></button>
   </nav>
 </header>
 
@@ -83,7 +85,35 @@
     <button id="matDoneToggle" class="sectionToggle" hidden>신청 완료 <span id="matDoneCount"></span><span class="chev">▾</span></button>
     <ul id="matDoneList" class="list done"></ul>
   </div>
+
+  <div id="photoView" hidden>
+    <div id="photoGroups"></div>
+    <p id="photoEmpty" class="empty">보낼 사진이 없습니다. 아래 "사진 찍기"를 누르고 업체를 골라 찍어 보세요.</p>
+    <div id="photoSentWrap" hidden>
+      <div class="ph-secT">보낸 사진 · 보낸 날부터 3일 지나면 앱을 열 때 지워짐</div>
+      <div id="photoSent"></div>
+    </div>
+    <p class="small ph-note">사진은 이 폰의 앱 안에만 저장됩니다(사진첩·인터넷에 올라가지 않음). 크롬의 사이트 데이터를 지우면 안 보낸 사진도 함께 사라지고, 백업 파일에도 들어가지 않습니다.</p>
+  </div>
 </main>
+
+<div id="photoBar" class="ph-bar"><button id="photoShoot" class="ph-shoot" type="button"><svg><use href="#i-cam"/></svg>사진 찍기</button></div>
+
+<div id="cam" class="ph-cam" hidden>
+  <video id="camVideo" playsinline muted autoplay></video>
+  <div class="ph-camTop"><span id="camTo" class="ph-camTo"></span></div>
+  <div id="camFlash" class="ph-flash"></div>
+  <div class="ph-camBot">
+    <div class="ph-camLbl">업체 (여러 개 선택 가능)</div>
+    <div id="camChips" class="ph-chips dark"></div>
+    <div class="ph-shutRow">
+      <div class="ph-lastWrap"><div id="camLast" class="ph-last" hidden></div><span id="camN" class="ph-n"></span></div>
+      <button id="camShut" class="ph-shut" type="button" aria-label="찍기"><i></i></button>
+      <button id="camDone" class="ph-done" type="button">완료</button>
+    </div>
+  </div>
+</div>
+<input id="camFile" type="file" accept="image/*" capture="environment" hidden>
 
 <div id="dropbar" class="dropbar" hidden></div>
 
@@ -159,6 +189,29 @@
   </div>
 </dialog>
 
+<dialog id="photoDlg" class="sheet ph-view">
+  <img id="pvImg" class="ph-pvImg" alt="">
+  <p id="pvTime" class="small"></p>
+  <div id="pvChips" class="ph-chips"></div>
+  <div class="btnRow"><button id="pvDelete" class="btn danger">이 사진 지우기</button><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>
+</dialog>
+
+<dialog id="sendDlg" class="sheet">
+  <h3 id="sendTitle">사진 보내기</h3>
+  <p class="small">순서대로 누르고, 카톡에서 <b>매번 같은 대화방</b>을 골라 주세요.</p>
+  <div id="sendSteps"></div>
+  <p id="sendNote" class="small"></p>
+  <div class="btnRow"><span class="grow"></span><button class="btn" data-close>나중에</button></div>
+</dialog>
+
+<dialog id="catDlg" class="sheet">
+  <h3>업체 직접입력</h3>
+  <div class="subAddRow"><input id="catInput" type="text" maxlength="20" placeholder="업체 이름" enterkeyhint="done"><button id="catAdd" type="button" class="btn primary">넣기</button></div>
+  <p class="small">넣은 업체는 다음에도 버튼으로 남습니다. 안 쓰는 업체는 아래에서 지우세요.</p>
+  <div id="catList" class="ph-catList"></div>
+  <div class="btnRow"><span class="grow"></span><button class="btn" data-close>닫기</button></div>
+</dialog>
+
 <dialog id="menu" class="sheet">
   <h3>메뉴</h3>
   <button id="installBtn" class="menuItem" hidden>홈 화면에 설치</button>
@@ -216,9 +269,10 @@
   <div class="btnRow"><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>
 </dialog>
 
-<script src="parser.js?v=26"></script>
-<script src="weather.js?v=26"></script>
-<script src="sky.js?v=26"></script>
-<script src="app.js?v=26"></script>
+<script src="parser.js?v=27"></script>
+<script src="weather.js?v=27"></script>
+<script src="sky.js?v=27"></script>
+<script src="photos.js?v=27"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

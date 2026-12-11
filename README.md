@@ -8,4 +8,4 @@
 
 ## 새 버전 올릴 때
 
-index.html의 `?v=숫자`(4곳), sw.js의 `V`·`CACHE`, app.js의 `APP_VER` 숫자를 함께 올립니다. 하나라도 빠지면 폰에서 옛 파일과 섞여 보일 수 있습니다.
+index.html의 `?v=숫자`(6곳: style.css와 스크립트 5개), sw.js의 `V`·`CACHE`, app.js의 `APP_VER` 숫자를 함께 올립니다. 하나라도 빠지면 폰에서 옛 파일과 섞여 보일 수 있습니다.

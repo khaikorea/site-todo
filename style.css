@@ -377,3 +377,85 @@ td:first-child { color: var(--accent-ink); font-weight: 600; width: 60%; }
 .top.dark { border-bottom-color: transparent; }
 body.mat .sky { display: none; }
 .top.dark .hr .r.zero { color: rgba(236,232,223,.5); }
+
+/* ---------- 현장 사진 (photos.js) ---------- */
+body.photo .bottom { display: none; }
+.ph-bar { display: none; }
+body.photo .ph-bar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px 12px calc(env(safe-area-inset-bottom) + 12px);
+  background: rgba(250,249,245,.96); border-top: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.ph-shoot { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 640px; margin: 0 auto; min-height: 56px;
+  background: var(--ink); color: #fff; border-radius: 16px; font-size: 17px; font-weight: 700; }
+.ph-shoot svg { width: 22px; height: 22px; }
+.ph-shoot:active { transform: scale(.98); }
+.ph-grp { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin-bottom: 10px; }
+.ph-grp.unk { border-style: dashed; }
+.ph-grp.unk .ph-name { color: var(--accent-ink); }
+.ph-grp.sent { opacity: .8; }
+.ph-gh { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.ph-name { font-weight: 700; font-size: 17px; }
+.ph-cnt { font-size: 13px; color: var(--muted); }
+.ph-kbtn { margin-left: auto; background: #fee500; color: #3a1d1d; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 0 16px; min-height: 44px; }
+.ph-kbtn:active { filter: brightness(.95); }
+.ph-sentTag { margin-left: auto; font-size: 12.5px; color: var(--safe); background: var(--safe-soft); border-radius: 999px; padding: 4px 10px; font-weight: 600; }
+.ph-undo { border: 1px solid var(--line2); border-radius: 999px; padding: 0 12px; min-height: 40px; font-size: 13.5px; color: var(--ink2); background: var(--surface); }
+.ph-thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.ph-th { aspect-ratio: 1; border-radius: 8px; overflow: hidden; position: relative; background: var(--sunk); }
+.ph-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph-multi { position: absolute; left: 3px; bottom: 3px; right: 3px; font-size: 11px; font-weight: 700; background: rgba(0,0,0,.6); color: #fff;
+  border-radius: 5px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.ph-hint { font-size: 13px; color: var(--ink2); font-weight: 600; margin: 8px 2px 0; }
+.ph-secT { font-size: 13.5px; color: var(--ink2); font-weight: 600; margin: 18px 2px 8px; }
+.ph-note { margin: 16px 4px 0; }
+
+/* 업체 버튼 */
+.ph-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.ph-chip { border: 1.5px solid var(--line2); color: var(--ink2); background: var(--surface); border-radius: 999px; padding: 0 15px; min-height: 42px; font-size: 15px; font-weight: 600; }
+.ph-chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.ph-chip.on::before { content: "✓ "; }
+.ph-chip.add { border-style: dashed; color: var(--muted); font-weight: 500; }
+.ph-chips.dark .ph-chip { background: transparent; border-color: #555; color: #ddd; }
+.ph-chips.dark .ph-chip.on { background: #fee500; border-color: #fee500; color: #2b1d1d; }
+.ph-chips.dark .ph-chip.add { color: #aaa; }
+
+/* 앱 안 카메라 */
+body.camOn { overflow: hidden; }
+.ph-cam { position: fixed; inset: 0; z-index: 50; background: #000; color: #fff; display: flex; flex-direction: column; }
+.ph-cam video { flex: 1; min-height: 0; width: 100%; object-fit: cover; background: #111; }
+.ph-camTop { position: absolute; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 12px) 12px 12px; background: linear-gradient(rgba(0,0,0,.5), transparent); }
+.ph-camTo { font-size: 14px; background: rgba(0,0,0,.5); border-radius: 999px; padding: 6px 12px; display: inline-block; }
+.ph-camTo b { color: #fee500; }
+.ph-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.ph-flash.on { opacity: .8; transition: none; }
+.ph-camBot { background: #111; padding: 10px 10px calc(env(safe-area-inset-bottom) + 16px); }
+.ph-camLbl { font-size: 12.5px; color: #bbb; margin: 0 2px 7px; }
+.ph-shutRow { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding: 0 10px; }
+.ph-lastWrap { width: 90px; display: flex; align-items: center; gap: 8px; }
+.ph-last { width: 48px; height: 48px; border-radius: 10px; border: 2px solid #fff; background: center/cover no-repeat #333; flex: none; }
+.ph-n { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; }
+.ph-shut { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #fff; display: grid; place-items: center; }
+.ph-shut i { width: 60px; height: 60px; border-radius: 50%; background: #fff; display: block; }
+.ph-shut:active i { transform: scale(.9); }
+.ph-shut[disabled] { opacity: .35; }
+.ph-done { width: 90px; min-height: 48px; border-radius: 999px; background: #fff; color: #111; font-weight: 700; font-size: 16px; }
+
+/* 사진 한 장 */
+dialog.ph-view { width: min(96vw, 640px); }
+.ph-pvImg { display: block; width: 100%; max-height: 55vh; object-fit: contain; background: #111; border-radius: 10px; margin-bottom: 8px; }
+.ph-view .ph-chips { margin-bottom: 12px; }
+
+/* 보내기 순서 */
+.ph-step { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: var(--surface); }
+.ph-no { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--sunk); color: var(--ink2); flex: none; }
+.ph-step.ok .ph-no { background: var(--safe); color: #fff; }
+.ph-step.cur { border-color: #e6cf00; background: #fffbe0; }
+.ph-step.cur .ph-no { background: #fee500; color: #3a1d1d; }
+.ph-step.wait { opacity: .55; }
+.ph-tx { flex: 1; font-size: 15px; }
+.ph-tx small { display: block; color: var(--ink2); font-size: 13px; }
+.ph-go { background: #fee500; color: #3a1d1d; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 0 16px; min-height: 44px; }
+.ph-go[disabled] { background: var(--sunk); color: var(--muted); }
+.ph-okm { color: var(--safe); font-size: 14px; font-weight: 600; }
+.ph-catList { margin: 4px 0 8px; }
+.ph-catRow { display: flex; align-items: center; gap: 8px; padding: 9px 4px; border-bottom: 1px solid var(--line); font-size: 15px; }
+body.photo .feedback { bottom: calc(env(safe-area-inset-bottom) + 96px); }
+.ph-camTo.err { background: rgba(184,69,47,.92); color: #fff; }

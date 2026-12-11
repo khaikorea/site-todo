@@ -63,7 +63,7 @@
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '26';
+  var APP_VER = '27';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -110,11 +110,15 @@
   function render() {
     cancelLp();
     var tk = todayKey();
-    document.body.classList.toggle('mat', tab === 'mat');
+    document.body.classList.toggle('mat', tab === 'mat' || tab === 'photo'); // 날짜 이동·날씨 숨김은 자재와 같게
+    document.body.classList.toggle('photo', tab === 'photo');
     $('tabTodo').classList.toggle('on', tab === 'todo');
     $('tabMat').classList.toggle('on', tab === 'mat');
+    $('tabPhoto').classList.toggle('on', tab === 'photo');
     $('todoView').hidden = tab !== 'todo';
     $('matView').hidden = tab !== 'mat';
+    $('photoView').hidden = tab !== 'photo';
+    if (tab === 'photo' && window.Photos) Photos.render();
     var pendMat = state.mat.items.filter(function (i) { return !i.done && !i.div; }).length;
     $('matBadge').textContent = pendMat || '';
     var pendToday = listItems('todo', viewDate).filter(function (i) { return !i.done && !i.div; }).length;
@@ -125,6 +129,7 @@
     $('dateRel').textContent = rel || (P.keyToDate(viewDate).getMonth() + 1) + '월 ' + P.keyToDate(viewDate).getDate() + '일';
     $('dateLabel').textContent = rel ? mdLabel(viewDate) : DOW[P.keyToDate(viewDate).getDay()] + '요일';
     if (tab === 'mat') { $('dateRel').textContent = '자재 신청'; $('dateLabel').textContent = '구매 신청할 목록'; }
+    if (tab === 'photo') { $('dateRel').textContent = '현장 사진'; $('dateLabel').textContent = '업체별로 카톡 보내기'; }
     $('goToday').hidden = tab !== 'todo' || viewDate === tk;
     renderWeather();
 
@@ -1006,6 +1011,10 @@
   // ---------- 탭·날짜 ----------
   $('tabTodo').addEventListener('click', function () { tab = 'todo'; render(); });
   $('tabMat').addEventListener('click', function () { tab = 'mat'; render(); });
+  $('tabPhoto').addEventListener('click', function () { tab = 'photo'; render(); });
+  // 사진 기능에 문제가 생겨도 할 일 기능은 그대로 동작하게
+  try { if (window.Photos) Photos.init({ show: function (m, e) { show(m, e); }, onCount: function (n) { $('photoBadge').textContent = n || ''; } }); }
+  catch (e) { $('tabPhoto').hidden = true; }
   function shift(n) { if (tab !== 'todo') return; viewDate = P.addDays(viewDate, n); render(); }
   $('prevDay').addEventListener('click', function () { shift(-1); });
   $('nextDay').addEventListener('click', function () { shift(1); });
@@ -1233,7 +1242,7 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden && swReg) swReg.update().catch(function () {}); });
     // 새 버전이 올라오면 한 번만 새로고침해서 옛 파일과 섞이지 않게 한다
     var reloadWanted = false;
-    function busy() { return !!(drag || listening || document.querySelector('dialog[open]') || $('textInput').value.trim()); }
+    function busy() { return !!(drag || listening || document.querySelector('dialog[open]') || $('textInput').value.trim() || (window.Photos && Photos.busy && Photos.busy())); }
     function tryReload() { if (reloadWanted && !reloaded && !busy()) { reloaded = true; location.reload(); } }
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (!hadController) return;
