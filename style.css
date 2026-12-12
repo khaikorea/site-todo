@@ -442,7 +442,7 @@ body.camOn { overflow: hidden; }
 
 /* 사진 한 장 */
 dialog.ph-view { width: min(96vw, 640px); }
-.ph-pvImg { display: block; width: 100%; max-height: 55vh; object-fit: contain; background: #111; border-radius: 10px; margin-bottom: 8px; }
+.ph-pvImg { display: block; width: auto; height: auto; max-width: 100%; max-height: 55vh; margin: 0 auto 8px; }
 .ph-view .ph-chips { margin-bottom: 12px; }
 
 /* 보내기 순서 */

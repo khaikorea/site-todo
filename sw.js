@@ -1,7 +1,7 @@
 // 오프라인에서도 앱 화면이 열리도록 앱 파일을 저장해 둔다 (날씨는 저장하지 않음)
 // 새 버전을 올리면 index.html의 ?v= 숫자와 아래 CACHE 이름을 함께 올린다.
-var CACHE = 'voice-todo-v32';
-var V = '?v=32';
+var CACHE = 'voice-todo-v33';
+var V = '?v=33';
 var FILES = ['./', 'index.html', 'style.css' + V, 'parser.js' + V, 'weather.js' + V, 'sky.js' + V, 'photos.js' + V, 'app.js' + V, 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', function (e) {
