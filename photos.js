@@ -114,7 +114,24 @@
     return { score: sc, blurry: sc < BLUR_RATIO };
   }
 
-  return { blurCheck: blurCheck, UNK: UNK, DEFAULT_CATS: DEFAULT_CATS, KEEP_MS: KEEP_MS, toggleCat: toggleCat, setCats: setCats, isSent: isSent, deleteAt: deleteAt,
+  // 날짜 표시: 오늘(12/12 토), 어제(12/11 금), 그저께(12/10 목), 그 전은 12/9 수
+  var WD = ['일', '월', '화', '수', '목', '금', '토'];
+  function dayStart(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function dayLabel(t, now) {
+    var d = new Date(t), md = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + WD[d.getDay()];
+    var diff = Math.round((dayStart(now) - dayStart(t)) / 86400000);
+    var w = diff === 0 ? '오늘' : diff === 1 ? '어제' : diff === 2 ? '그저께' : '';
+    return w ? w + '(' + md + ')' : md;
+  }
+  // 묶음의 날짜: 하루면 그날, 여러 날이면 첫날~마지막날
+  function dateSpan(ps, now) {
+    var ts = ps.map(function (p) { return p.at; }).filter(function (t) { return typeof t === 'number' && t > 0; });
+    if (!ts.length) return '';
+    var a = Math.min.apply(null, ts), b = Math.max.apply(null, ts);
+    if (dayStart(a) === dayStart(b)) return dayLabel(b, now);
+    return dayLabel(a, now) + '~' + dayLabel(b, now);
+  }
+  return { dayLabel: dayLabel, dateSpan: dateSpan, blurCheck: blurCheck, UNK: UNK, DEFAULT_CATS: DEFAULT_CATS, KEEP_MS: KEEP_MS, toggleCat: toggleCat, setCats: setCats, isSent: isSent, deleteAt: deleteAt,
     expired: expired, groups: groups, renameCat: renameCat, catsFromPhotos: catsFromPhotos, markSent: markSent, unmarkSent: unmarkSent, shareText: shareText, batches: batches, fileName: fileName };
 });
 
@@ -195,6 +212,16 @@
     b.addEventListener('click', function () { openViewer(p.id); });
     return b;
   }
+  // 업체명 아래 작은 줄에 날짜·장수
+  function headEl(gr) {
+    var box = el('div', 'ph-gl'), sub = el('div', 'ph-meta');
+    box.appendChild(el('span', 'ph-name', gr.cat));
+    var d = L.dateSpan(gr.photos, Date.now());
+    if (d) sub.appendChild(el('span', 'ph-date', d));
+    sub.appendChild(el('span', 'ph-cnt', gr.photos.length + '장'));
+    box.appendChild(sub);
+    return box;
+  }
   function render() {
     if (!loaded) { load().then(render); return; }
     // 앱을 켜 둔 채로 며칠 지나도 3일 지난 보낸 사진을 지운다
@@ -206,8 +233,7 @@
     g.open.forEach(function (gr) {
       var sec = el('section', 'ph-grp' + (gr.cat === UNK ? ' unk' : ''));
       var h = el('div', 'ph-gh');
-      h.appendChild(el('span', 'ph-name', gr.cat));
-      h.appendChild(el('span', 'ph-cnt', gr.photos.length + '장'));
+      h.appendChild(headEl(gr));
       var kb = el('button', 'ph-kbtn', '카톡 보내기'); kb.type = 'button';
       kb.addEventListener('click', function () { openSend(gr.cat); });
       h.appendChild(kb);
@@ -223,8 +249,7 @@
     g.sent.forEach(function (gr) {
       var sec = el('section', 'ph-grp sent');
       var h = el('div', 'ph-gh');
-      h.appendChild(el('span', 'ph-name', gr.cat));
-      h.appendChild(el('span', 'ph-cnt', gr.photos.length + '장'));
+      h.appendChild(headEl(gr));
       h.appendChild(el('span', 'ph-sentTag', '카톡으로 넘김'));
       var ub = el('button', 'ph-undo', '보냄 취소'); ub.type = 'button';
       ub.addEventListener('click', function () {

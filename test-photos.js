@@ -84,4 +84,18 @@ assert.deepStrictEqual(L.DEFAULT_CATS, []);
   var flat = new Float32Array(w * h).fill(120);
   assert.deepStrictEqual(L.blurCheck(flat, w, h), { score: null, blurry: false }); // 민무늬 벽: 판단 안 함
 })();
+// 날짜 표시 (2026-12-12 토요일 기준)
+(function () {
+  var now = new Date(2026, 11, 12, 15, 0).getTime();
+  var at = function (d, h) { return new Date(2026, 11, d, h || 9).getTime(); };
+  assert.strictEqual(L.dayLabel(at(12, 0), now), '오늘(12/12 토)');
+  assert.strictEqual(L.dayLabel(at(11, 23), now), '어제(12/11 금)');
+  assert.strictEqual(L.dayLabel(at(10), now), '그저께(12/10 목)');
+  assert.strictEqual(L.dayLabel(at(9), now), '12/9 수');
+  assert.strictEqual(L.dayLabel(new Date(2027, 0, 1, 9).getTime(), new Date(2027, 0, 1, 23).getTime()), '오늘(1/1 금)');
+  assert.strictEqual(L.dateSpan([P('a', [], {}, at(12, 8)), P('b', [], {}, at(12, 14))], now), '오늘(12/12 토)');
+  assert.strictEqual(L.dateSpan([P('a', [], {}, at(12)), P('b', [], {}, at(10))], now), '그저께(12/10 목)~오늘(12/12 토)');
+  assert.strictEqual(L.dateSpan([P('a', [], {}, 0)], now), '');
+})();
+
 console.log('모두 통과');

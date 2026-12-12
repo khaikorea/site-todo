@@ -393,8 +393,13 @@ body.photo .ph-bar { display: block; position: fixed; left: 0; right: 0; bottom:
 .ph-grp.unk { border-style: dashed; }
 .ph-grp.unk .ph-name { color: var(--accent-ink); }
 .ph-grp.sent { opacity: .8; }
-.ph-gh { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.ph-gh { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: nowrap; }
 .ph-name { font-weight: 700; font-size: 17px; }
+.ph-gl { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.ph-gl .ph-name { overflow-wrap: anywhere; }
+.ph-meta { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+.ph-date { font-size: 13px; font-weight: 600; color: var(--ink2); }
+.ph-gh > .ph-kbtn, .ph-gh > .ph-undo, .ph-gh > .ph-sentTag { flex-shrink: 0; white-space: nowrap; }
 .ph-cnt { font-size: 13px; color: var(--muted); }
 .ph-kbtn { margin-left: auto; background: #fee500; color: #3a1d1d; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 0 16px; min-height: 44px; }
 .ph-kbtn:active { filter: brightness(.95); }
