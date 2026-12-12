@@ -63,7 +63,7 @@
   function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }), view: viewDate, tab: tab }; }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '34';
+  var APP_VER = '35';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -146,6 +146,7 @@
       $('doneToggle').classList.toggle('closed', !!collapsed.done);
       renderCrew();
       renderBanner(tk);
+      if (window.Issues) { try { Issues.render(); } catch (e) {} }
     } else {
       var m = state.mat.items;
       var pend = m.filter(function (i) { return !i.done; }).sort(function (a, b) { return ord(a) - ord(b); });
@@ -936,8 +937,11 @@
     if (!undoSnap) return;
     var d = JSON.parse(undoSnap.data);
     state.days = d.days; state.mat = d.mat; state.later = d.later || { items: [] }; state.contacts = d.contacts || state.contacts;
+    var issBack = undoSnap.issues; // 백업 불러오기에서만 담는다
     viewDate = undoSnap.view; tab = undoSnap.tab; undoSnap = null;
-    save(); render(); show('되돌렸습니다.');
+    save();
+    if (issBack && window.Issues && !Issues.replace(issBack)) { render(); show('현장 이슈를 되돌리지 못했습니다. 폰 저장 공간을 확인해 주세요.', true); return; }
+    render(); show('되돌렸습니다.');
   });
 
   // ---------- 음성 ----------
@@ -1015,6 +1019,11 @@
   // 사진 기능에 문제가 생겨도 할 일 기능은 그대로 동작하게
   try { if (window.Photos) Photos.init({ show: function (m, e) { show(m, e); }, onCount: function (n) { $('photoBadge').textContent = n || ''; } }); }
   catch (e) { $('tabPhoto').hidden = true; }
+  // 현장 주요 이슈: 문제가 생겨도 할 일 기능은 그대로 동작하게
+  var reloadHook = null; // 새 버전 새로고침 (달력을 닫은 뒤 다시 시도)
+  try { if (window.Issues) Issues.init({ show: function (m, e) { show(m, e); }, today: todayKey, viewDate: function () { return viewDate; },
+    onClose: function () { if (reloadHook) setTimeout(reloadHook, 300); } }); }
+  catch (e) { $('issueCard').hidden = true; }
   function shift(n) { if (tab !== 'todo') return; viewDate = P.addDays(viewDate, n); render(); }
   $('prevDay').addEventListener('click', function () { shift(-1); });
   $('nextDay').addEventListener('click', function () { shift(1); });
@@ -1169,7 +1178,7 @@
   // ---------- 백업 ----------
   $('exportBtn').addEventListener('click', function () {
     var blob = new Blob([JSON.stringify({ app: 'voice-todo', version: 3, exportedAt: new Date().toISOString(),
-      days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }, null, 1)], { type: 'application/json' });
+      days: state.days, mat: state.mat, later: state.later, contacts: state.contacts, issues: window.Issues ? Issues.exportData() : undefined }, null, 1)], { type: 'application/json' });
     var name = '현장할일-백업-' + todayKey() + '.json';
     var file = typeof File === 'function' ? new File([blob], name, { type: 'application/json' }) : null;
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -1209,8 +1218,11 @@
       }) && (!data.mat || validItems(data.mat.items)) &&
         (!data.later || (Array.isArray(data.later.items) && data.later.items.every(function (i) { return i && typeof i.text === 'string'; })));
       if (!ok) { show('백업 파일 내용이 올바르지 않습니다.', true); return; }
-      if (!confirm('지금 목록을 백업 파일 내용으로 바꿉니다' + (data.mat ? '' : ' (이 백업에는 자재 목록이 없어 자재 목록은 그대로 둡니다)') + '. 계속할까요?\n(잘못 불러오면 바로 "되돌리기"를 누르세요)')) return;
+      var issOk = !!(data.issues && window.Issues && Issues.valid(data.issues));
+      var issNote = !window.Issues ? '' : issOk ? '\n(현장 이슈·쉬는 날도 백업 내용으로 바뀝니다)' : data.issues ? '\n(이 백업의 현장 이슈는 형식이 맞지 않아 지금 것을 그대로 둡니다)' : '\n(이 백업에는 현장 이슈가 없어 지금 것을 그대로 둡니다)';
+      if (!confirm('지금 목록을 백업 파일 내용으로 바꿉니다' + (data.mat ? '' : ' (이 백업에는 자재 목록이 없어 자재 목록은 그대로 둡니다)') + '. 계속할까요?' + issNote + '\n(잘못 불러오면 바로 "되돌리기"를 누르세요)')) return;
       snapshot();
+      if (issOk) undoSnap.issues = Issues.exportData();
       var fix = function (i) { if (!i.id) i.id = uid(); i.done = !!i.done; };
       Object.keys(data.days).forEach(function (k) { if (!data.days[k].items) data.days[k].items = []; data.days[k].items.forEach(fix); });
       if (data.mat) data.mat.items.forEach(fix);
@@ -1219,9 +1231,10 @@
       if (data.contacts && typeof data.contacts === 'object') Object.keys(data.contacts).forEach(function (n) {
         if (typeof data.contacts[n] === 'string') state.contacts[n] = data.contacts[n];
       });
+      var issSaved = !issOk || Issues.replace(data.issues); // 이슈·쉬는 날 (예전 백업에는 없어서 그대로 둔다)
       save(); viewDate = todayKey(); render();
       closeDlg($('menu'));
-      show('백업을 불러왔습니다.', false, true);
+      show(issSaved ? '백업을 불러왔습니다.' : '할 일은 불러왔지만 현장 이슈는 저장하지 못했습니다. 폰 저장 공간을 확인해 주세요.', !issSaved, true);
     };
     r.readAsText(f);
   });
@@ -1242,8 +1255,9 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden && swReg) swReg.update().catch(function () {}); });
     // 새 버전이 올라오면 한 번만 새로고침해서 옛 파일과 섞이지 않게 한다
     var reloadWanted = false;
-    function busy() { return !!(drag || listening || document.querySelector('dialog[open]') || $('textInput').value.trim() || (window.Photos && Photos.busy && Photos.busy())); }
+    function busy() { return !!(drag || listening || document.querySelector('dialog[open]') || $('textInput').value.trim() || (window.Photos && Photos.busy && Photos.busy()) || (window.Issues && Issues.busy())); }
     function tryReload() { if (reloadWanted && !reloaded && !busy()) { reloaded = true; location.reload(); } }
+    reloadHook = tryReload;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (!hadController) return;
       reloadWanted = true; tryReload(); // 입력·음성·대화상자 중이면 미뤘다가 끝난 뒤에

@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -65,6 +65,7 @@
 
 <main>
   <div id="todoView">
+    <button id="issueCard" class="issueCard" type="button" aria-label="현장 주요 이슈 달력 열기"></button>
     <div id="crewRow" class="crew"></div>
     <div id="carryBanner" class="banner" hidden></div>
     <ul id="todoList" class="list"></ul>
@@ -278,10 +279,40 @@
   <div class="btnRow"><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>
 </dialog>
 
-<script src="parser.js?v=34"></script>
-<script src="weather.js?v=34"></script>
-<script src="sky.js?v=34"></script>
-<script src="photos.js?v=34"></script>
-<script src="app.js?v=34"></script>
+<section id="calScr" class="calScr" hidden aria-label="현장 주요 이슈 달력">
+  <div class="cal-top">
+    <button id="calClose" class="icon" aria-label="달력 닫기"><svg><use href="#i-left"/></svg></button>
+    <h2 id="calTitle"></h2>
+    <span class="grow"></span>
+    <button id="calToday" class="pill">오늘</button>
+    <button id="calPrev" class="icon" aria-label="이전 달"><svg><use href="#i-left"/></svg></button>
+    <button id="calNext" class="icon" aria-label="다음 달"><svg><use href="#i-right"/></svg></button>
+  </div>
+  <div class="cal-legend"><span><i class="lg-imp"></i>중요</span><span><i class="lg-rest"></i>내 쉬는 날</span><span class="grow"></span><span>옆으로 밀면 다른 달</span></div>
+  <div class="cal-wk"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+  <div id="calGrid" class="cal-grid"></div>
+  <div id="calDay" class="cal-day"></div>
+</section>
+
+<dialog id="issueDlg" class="sheet">
+  <h3 id="issTitle">이슈 적기</h3>
+  <label class="fld">현장 주요 이슈<textarea id="issText" rows="2" enterkeyhint="done" placeholder="예) 3동 슬래브 레미콘 타설 08시"></textarea></label>
+  <div class="toggles">
+    <button id="issImp" class="toggle imp" type="button" aria-pressed="false"><svg><use href="#i-star"/></svg>중요</button>
+    <button id="issRest" class="toggle rest" type="button" aria-pressed="false">내 쉬는 날</button>
+  </div>
+  <div class="btnRow">
+    <span class="grow"></span>
+    <button class="btn" type="button" data-close>취소</button>
+    <button id="issSave" class="btn primary" type="button">넣기</button>
+  </div>
+</dialog>
+
+<script src="parser.js?v=35"></script>
+<script src="weather.js?v=35"></script>
+<script src="sky.js?v=35"></script>
+<script src="photos.js?v=35"></script>
+<script src="issues.js?v=35"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>
