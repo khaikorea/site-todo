@@ -66,7 +66,7 @@
   }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '41';
+  var APP_VER = '42';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
