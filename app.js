@@ -66,7 +66,7 @@
   }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '36';
+  var APP_VER = '37';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -1070,7 +1070,7 @@
     var pend = state.mat.items.filter(function (i) { return !i.done && !i.div; }).sort(function (a, b) { return ord(a) - ord(b); });
     var lines = ['[자재 구매 신청] ' + longLabel(todayKey())];
     pend.forEach(function (i, idx) {
-      lines.push((idx + 1) + '. ' + (i.important ? '[중요] ' : '') + i.text);
+      lines.push((idx + 1) + '. ' + i.text); // ★ 중요는 나만 보는 표시라 보내지 않는다
       if (typeof i.reason === 'string' && i.reason) lines.push('   - 사유: ' + i.reason.replace(/\n/g, ' / '));
       if (typeof i.memo === 'string' && i.memo) lines.push('   - 메모: ' + i.memo.replace(/\n/g, ' / '));
       var lk2 = typeof i.link === 'string' ? normLink(i.link) : ''; if (lk2) lines.push('   - 링크: ' + lk2);
