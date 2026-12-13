@@ -102,6 +102,7 @@ body.mat .wx { display: none; }
 .no { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 14px; }
 .t { word-break: break-word; }
 .line1 .t { flex: 1 1 0; min-width: 7em; } /* 긴 글도 번호 옆에서 줄바꿈 */
+.t .tag.star { display: inline-flex; vertical-align: -2px; margin-left: 4px; } /* ★는 글 바로 뒤에 (글 안에 붙임) */
 .done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: #c9c5ba; }
 .tag { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; padding: 1px 6px 1px 4px; border-radius: 6px; align-self: center; }
 .tag svg { width: 12px; height: 12px; }
@@ -156,6 +157,7 @@ body.dragging { user-select: none; -webkit-user-select: none; }
   box-shadow: 0 3px 10px rgba(201,100,66,.35); margin-right: auto; }
 .mic svg { width: 22px; height: 22px; }
 .mic:active { transform: scale(.95); }
+body.matTab #micBtn { display: none; } /* 자재 관리: 마이크 없이 글자 입력만 */
 .mic.listening { background: var(--red); animation: pulse 1.2s infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(184,69,47,.45); } 100% { box-shadow: 0 0 0 16px rgba(184,69,47,0); } }
 
@@ -554,3 +556,34 @@ body.calOpen .feedback { z-index: 60; } /* 달력 위에서도 알림(저장 실
 .cal-empty { color: var(--muted); font-size: 14px; padding: 6px 0; }
 .cal-addRow { margin-top: 8px; width: 100%; border: 1.5px dashed var(--line2); border-radius: 10px; padding: 10px; color: var(--ink2); font-weight: 600; background: transparent; }
 .toggle.rest[aria-pressed="true"] { background: #e6edf6; border-color: var(--blue); color: var(--blue); }
+
+/* ---------- 빌려준 자재/공구 (자재 관리 탭 아래) ---------- */
+.lendWrap { margin-top: 18px; }
+.lendHead { padding-top: 6px; }
+.lendIc { color: var(--blue); }
+.lendHint { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.lendAddBtn { color: var(--blue); border-color: #c9d6e6; padding: 7px 14px; font-size: 14px; font-weight: 600; flex: none; }
+.lendList .item.lend { padding-left: 10px; }
+.lendList .chk { border-radius: 6px; position: relative; }
+.lendList .chk::after { content: ""; position: absolute; inset: -11px; } /* 장갑 낀 손: 누르는 곳을 넓게 */
+.lendList .done .chk { background: var(--blue); border-color: var(--blue); }
+.lend-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; font-size: 13px; color: var(--ink2); }
+.lend-d { font-variant-numeric: tabular-nums; }
+.lend-d.none { color: var(--red); }
+.lend-ago { font-size: 12px; border-radius: 5px; padding: 0 5px; background: var(--sunk); color: var(--muted); }
+.lend-ago.long { background: #f9e3de; color: var(--red); }
+.lend-back { font-size: 12px; color: var(--muted); }
+.item.justDone .lend-meta, .item.justDone .lend-meta * { animation: jdFg 1.8s ease-in .15s backwards; }
+.lendOlder { font-size: 12px; color: var(--muted); margin: 8px 4px 0; }
+.lendXl { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 12px; min-height: 44px; border-radius: 12px;
+  border: 1px solid #b9d4c3; background: #eef6f0; color: #1d6b3f; font-weight: 600; font-size: 14px; }
+.lendCoHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.lendCoHead .linkBtn { font-size: 13px; padding: 4px 2px; }
+.lendCos .ph-chip.on::before { content: "✓ "; }
+#lendCoText { margin-top: 0; }
+.lendDateRow { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.lendDateRow input { flex: 1; min-width: 0; margin-top: 0; }
+.lendDBtn { flex: none; min-height: 44px; padding: 0 12px; font-weight: 500; }
+.lendDBtn[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); background: #e6edf6; }
+#lendDate.dim { opacity: .4; }
+.lendDateHint { font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 4px; min-height: 1em; }

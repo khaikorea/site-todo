@@ -60,10 +60,13 @@
 
   // ---------- 되돌리기 ----------
   var undoSnap = null;
-  function snapshot() { undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }), view: viewDate, tab: tab }; }
+  function snapshot() {
+    undoSnap = { data: JSON.stringify({ days: state.days, mat: state.mat, later: state.later, contacts: state.contacts }), view: viewDate, tab: tab };
+    if (window.Lent) try { undoSnap.lent = Lent.exportData(); } catch (e) {} // 빌려준 자재/공구도 같이 되돌린다
+  }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '35';
+  var APP_VER = '36';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -123,12 +126,13 @@
     $('matBadge').textContent = pendMat || '';
     var pendToday = listItems('todo', viewDate).filter(function (i) { return !i.done && !i.div; }).length;
     $('todoBadge').textContent = pendToday || '';
-    $('textInput').placeholder = tab === 'mat' ? '자재 입력 또는 🎤 (예: 철근 D13 50본)' : '입력하거나 🎤로 말하기';
+    $('textInput').placeholder = tab === 'mat' ? '자재 입력 (예: 철근 D13 50본)' : '입력하거나 🎤로 말하기';
+    document.body.classList.toggle('matTab', tab === 'mat'); // 자재 관리에서는 마이크 없이 글자로만
 
     var rel = relName(viewDate);
     $('dateRel').textContent = rel || (P.keyToDate(viewDate).getMonth() + 1) + '월 ' + P.keyToDate(viewDate).getDate() + '일';
     $('dateLabel').textContent = rel ? mdLabel(viewDate) : DOW[P.keyToDate(viewDate).getDay()] + '요일';
-    if (tab === 'mat') { $('dateRel').textContent = '자재 신청'; $('dateLabel').textContent = '구매 신청할 목록'; }
+    if (tab === 'mat') { $('dateRel').textContent = '자재 관리'; $('dateLabel').textContent = '구매 신청 · 빌려준 공구'; }
     if (tab === 'photo') { $('dateRel').textContent = '현장 사진'; $('dateLabel').textContent = '업체별로 카톡 보내기'; }
     $('goToday').hidden = tab !== 'todo' || viewDate === tk;
     renderWeather();
@@ -160,6 +164,7 @@
       $('matDoneToggle').hidden = !fin.length;
       $('matDoneCount').textContent = fin.length;
       $('matDoneToggle').classList.toggle('closed', !!collapsed.mat);
+      if (window.Lent) { try { Lent.render(); } catch (e) {} }
     }
     flashId = null; doneFlashId = null;
   }
@@ -180,8 +185,8 @@
         if (cur) completeLater(cur); else render();
       }); });
       var body = el('div', 'body'), l1 = el('div', 'line1');
-      if (it.important) { var st = el('span', 'tag star'); st.appendChild(svg('i-star')); st.setAttribute('aria-label', '중요'); l1.appendChild(st); }
-      l1.appendChild(el('span', 't', it.text));
+      var tx = el('span', 't', it.text); l1.appendChild(tx);
+      if (it.important) { var st = el('span', 'tag star'); st.appendChild(svg('i-star')); st.setAttribute('aria-label', '중요'); tx.appendChild(st); } // ★는 글 바로 뒤
       if (it.safety) { var sf = el('span', 'tag safe'); sf.appendChild(svg('i-shield')); sf.appendChild(document.createTextNode('안전')); l1.appendChild(sf); }
       var subs = it.subs || [];
       if (subs.length) l1.appendChild(el('span', 'subcnt', subs.filter(function (x) { return x.done; }).length + '/' + subs.length));
@@ -238,7 +243,8 @@
   function linkHost(v) { try { return new URL(v).hostname.replace(/^www\./, ''); } catch (e) { return v; } }
   // 자재 줄: 내용 / 구매사유 / 메모 / 참고링크
   function matBody(body, l1, it) {
-    l1.appendChild(el('span', 't', it.text));
+    var tx = el('span', 't', it.text); l1.appendChild(tx);
+    if (it.important) { var st = el('span', 'tag star'); st.appendChild(svg('i-star')); st.setAttribute('aria-label', '중요'); tx.appendChild(st); } // ★는 글 바로 뒤
     body.appendChild(l1);
     if (typeof it.reason === 'string' && it.reason) { var rs = el('div', 'memo reason'); rs.appendChild(el('b', null, '사유 ')); rs.appendChild(document.createTextNode(it.reason)); body.appendChild(rs); }
     if (it.memo) body.appendChild(el('div', 'memo', it.memo));
@@ -272,7 +278,7 @@
     var tk = todayKey();
     items.forEach(function (it) {
       if (it.div) { ul.appendChild(dividerRow(it, list)); return; }
-      var li = el('li', 'item' + (it.important && list !== 'mat' ? ' imp' : '') + (it.id === flashId ? ' flash' : '') + (it.id === doneFlashId ? ' justDone' : ''));
+      var li = el('li', 'item' + (it.important ? ' imp' : '') + (it.id === flashId ? ' flash' : '') + (it.id === doneFlashId ? ' justDone' : ''));
       li.dataset.id = it.id;
       var grip = el('span', 'grip'); grip.appendChild(svg('i-grip')); grip.setAttribute('aria-label', '끌어서 옮기기');
       if (!it.done) bindLongPress(li, it, list);
@@ -286,8 +292,8 @@
       var l1 = el('div', 'line1');
       l1.appendChild(el('span', 'no', it.n));
       if (list === 'mat') { matBody(body, l1, it); body.addEventListener('click', function () { openEdit(list, it); }); li.append(grip, chk, body); ul.appendChild(li); return; }
-      if (it.important) { var st = el('span', 'tag star'); st.appendChild(svg('i-star')); st.setAttribute('aria-label', '중요'); l1.appendChild(st); }
-      l1.appendChild(el('span', 't', it.text));
+      var tx = el('span', 't', it.text); l1.appendChild(tx);
+      if (it.important) { var st = el('span', 'tag star'); st.appendChild(svg('i-star')); st.setAttribute('aria-label', '중요'); tx.appendChild(st); } // ★는 글 바로 뒤
       if (it.safety) { var sf = el('span', 'tag safe'); sf.appendChild(svg('i-shield')); sf.appendChild(document.createTextNode('안전')); l1.appendChild(sf); }
       var subs = it.subs || [];
       if (subs.length) l1.appendChild(el('span', 'subcnt', subs.filter(function (x) { return x.done; }).length + '/' + subs.length));
@@ -642,7 +648,7 @@
       render();
       if (cmd.laterShow && !state.later.items.length) { show('나중에 할 일이 아직 없습니다. "나중에 할일 창고 정리"처럼 말해 보세요.', false, false, heard); return; }
       if (cmd.laterShow) { $('laterWrap').scrollIntoView({ block: 'center', behavior: 'smooth' }); show('나중에 할 일은 할 일 목록 아래에 있습니다.', false, false, heard); return; }
-      show((list === 'mat' ? '자재 신청 목록' : shortName(cmd.date) + ' 목록') + '을 엽니다.', false, false, heard);
+      show((list === 'mat' ? '자재 관리' : shortName(cmd.date) + ' 목록') + '을 엽니다.', false, false, heard);
       return;
     }
     if (cmd.type === 'divider') {
@@ -664,8 +670,8 @@
       show('• 나중에 할 일 추가: ' + (lv.important ? '★ ' : '') + (lv.safety ? '[안전] ' : '') + lv.text + ' (매일 목록 아래에 보입니다)', false, true, heard);
       return;
     }
-    if (list === 'mat' && /^(important|unimportant|safety|unsafety|sub|subdone|subundo|subdel)$/.test(cmd.type)) {
-      show('자재 목록은 내용·참고링크·메모·구매사유만 씁니다. 글자를 눌러 고쳐 주세요.', true, false, heard); return;
+    if (list === 'mat' && /^(safety|unsafety|sub|subdone|subundo|subdel)$/.test(cmd.type)) {
+      show('자재 목록은 내용·중요·참고링크·메모·구매사유만 씁니다. 글자를 눌러 고쳐 주세요.', true, false, heard); return;
     }
     if (cmd.type === 'later' && list === 'mat') { show('자재 목록은 나중에 할 일로 옮길 수 없습니다. 할 일 탭에서 해 주세요.', true, false, heard); return; }
     if (cmd.type === 'add') {
@@ -676,9 +682,9 @@
       var tags = (it.important ? '★ ' : '') + (it.safety ? '[안전] ' : '');
       if (list === 'mat') {
         it.n = nextNum(state.mat.items); it.order = nextOrder(state.mat.items.filter(function (i) { return !i.done; }));
-        delete it.important; delete it.safety; // 자재는 내용·참고링크·메모·구매사유만
+        delete it.safety; // 자재는 내용·중요·참고링크·메모·구매사유만
         state.mat.items.push(it);
-        msg = '✔ 자재 ' + it.n + '번 추가: ' + it.text + ' (글자를 눌러 링크·사유 입력)';
+        msg = '✔ 자재 ' + it.n + '번 추가: ' + (it.important ? '★ ' : '') + it.text + ' (글자를 눌러 링크·사유 입력)';
       } else {
         var d = day(cmd.date);
         it.n = nextNum(d.items); it.order = nextOrder(d.items.filter(function (i) { return !i.done; }));
@@ -773,9 +779,10 @@
     $('editTitle').textContent = list === 'later' ? '나중에 할 일 수정' : (list === 'mat' ? '자재 ' : '') + it.n + '번 수정';
     $('editText').value = it.text;
     $('editMemo').value = it.memo || '';
-    var isMat = list === 'mat'; // 자재: 내용·참고링크·메모·구매사유만
+    var isMat = list === 'mat'; // 자재: 내용·중요·참고링크·메모·구매사유만
     $('editLinkWrap').hidden = $('editReasonWrap').hidden = !isMat;
-    $('editToggles').hidden = $('editSubsWrap').hidden = $('editDateWrap').hidden = isMat;
+    $('editSafety').hidden = isMat;
+    $('editSubsWrap').hidden = $('editDateWrap').hidden = isMat;
     $('editLink').value = it.link || ''; $('editReason').value = it.reason || '';
     setPressed($('editImportant'), !!it.important);
     setPressed($('editSafety'), !!it.safety);
@@ -825,6 +832,7 @@
       var rs = $('editReason').value.trim();
       if (lk) it.link = lk; else delete it.link;
       if (rs) it.reason = rs; else delete it.reason;
+      if (isPressed($('editImportant'))) it.important = true; else delete it.important;
       save(); flashId = it.id; closeDlg($('editDlg')); editing = null; render();
       show('✎ 자재 ' + it.n + '번 수정했습니다.', false, true); return;
     }
@@ -938,10 +946,15 @@
     var d = JSON.parse(undoSnap.data);
     state.days = d.days; state.mat = d.mat; state.later = d.later || { items: [] }; state.contacts = d.contacts || state.contacts;
     var issBack = undoSnap.issues; // 백업 불러오기에서만 담는다
+    var lentBack = undoSnap.lent;
     viewDate = undoSnap.view; tab = undoSnap.tab; undoSnap = null;
     save();
-    if (issBack && window.Issues && !Issues.replace(issBack)) { render(); show('현장 이슈를 되돌리지 못했습니다. 폰 저장 공간을 확인해 주세요.', true); return; }
-    render(); show('되돌렸습니다.');
+    // 둘 다 되돌려 보고, 못 한 것만 모아서 알린다 (하나가 실패해도 다른 것은 되돌린다)
+    var miss = [];
+    if (lentBack && window.Lent && JSON.stringify(Lent.exportData()) !== JSON.stringify(lentBack) && !Lent.replace(lentBack)) miss.push('빌려준 자재/공구');
+    if (issBack && window.Issues && !Issues.replace(issBack)) miss.push('현장 이슈');
+    render();
+    if (miss.length) show(miss.join('·') + '는 되돌리지 못했습니다. 폰 저장 공간을 확인해 주세요.', true); else show('되돌렸습니다.');
   });
 
   // ---------- 음성 ----------
@@ -1014,7 +1027,7 @@
 
   // ---------- 탭·날짜 ----------
   $('tabTodo').addEventListener('click', function () { tab = 'todo'; render(); });
-  $('tabMat').addEventListener('click', function () { tab = 'mat'; render(); });
+  $('tabMat').addEventListener('click', function () { if (listening && rec) rec.stop(); tab = 'mat'; render(); }); // 자재 관리에는 마이크가 없다
   $('tabPhoto').addEventListener('click', function () { tab = 'photo'; render(); });
   // 사진 기능에 문제가 생겨도 할 일 기능은 그대로 동작하게
   try { if (window.Photos) Photos.init({ show: function (m, e) { show(m, e); }, onCount: function (n) { $('photoBadge').textContent = n || ''; } }); }
@@ -1024,6 +1037,14 @@
   try { if (window.Issues) Issues.init({ show: function (m, e) { show(m, e); }, today: todayKey, viewDate: function () { return viewDate; },
     onClose: function () { if (reloadHook) setTimeout(reloadHook, 300); } }); }
   catch (e) { $('issueCard').hidden = true; }
+  // 사진 탭에서 업체 이름을 바꾸면, 되돌리기로 빌려준 기록만 옛 이름이 되지 않게 되돌리기용 사본에도 반영
+  window.addEventListener('voicetodo:catrename', function (e) {
+    var d = e.detail || {};
+    if (undoSnap && undoSnap.lent && window.LendLogic && d.from && d.to) LendLogic.renameCo(undoSnap.lent, d.from, d.to);
+  });
+  // 빌려준 자재/공구: 문제가 생겨도 자재 신청은 그대로 동작하게
+  try { if (window.Lent) Lent.init({ show: function (m, e, u) { show(m, e, u); }, today: todayKey, snapshot: snapshot }); else $('lendWrap').hidden = true; }
+  catch (e) { $('lendWrap').hidden = true; }
   function shift(n) { if (tab !== 'todo') return; viewDate = P.addDays(viewDate, n); render(); }
   $('prevDay').addEventListener('click', function () { shift(-1); });
   $('nextDay').addEventListener('click', function () { shift(1); });
@@ -1049,7 +1070,7 @@
     var pend = state.mat.items.filter(function (i) { return !i.done && !i.div; }).sort(function (a, b) { return ord(a) - ord(b); });
     var lines = ['[자재 구매 신청] ' + longLabel(todayKey())];
     pend.forEach(function (i, idx) {
-      lines.push((idx + 1) + '. ' + i.text);
+      lines.push((idx + 1) + '. ' + (i.important ? '[중요] ' : '') + i.text);
       if (typeof i.reason === 'string' && i.reason) lines.push('   - 사유: ' + i.reason.replace(/\n/g, ' / '));
       if (typeof i.memo === 'string' && i.memo) lines.push('   - 메모: ' + i.memo.replace(/\n/g, ' / '));
       var lk2 = typeof i.link === 'string' ? normLink(i.link) : ''; if (lk2) lines.push('   - 링크: ' + lk2);
@@ -1178,7 +1199,8 @@
   // ---------- 백업 ----------
   $('exportBtn').addEventListener('click', function () {
     var blob = new Blob([JSON.stringify({ app: 'voice-todo', version: 3, exportedAt: new Date().toISOString(),
-      days: state.days, mat: state.mat, later: state.later, contacts: state.contacts, issues: window.Issues ? Issues.exportData() : undefined }, null, 1)], { type: 'application/json' });
+      days: state.days, mat: state.mat, later: state.later, contacts: state.contacts, issues: window.Issues ? Issues.exportData() : undefined,
+      lent: window.Lent ? Lent.exportData() : undefined }, null, 1)], { type: 'application/json' });
     var name = '현장할일-백업-' + todayKey() + '.json';
     var file = typeof File === 'function' ? new File([blob], name, { type: 'application/json' }) : null;
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -1220,7 +1242,9 @@
       if (!ok) { show('백업 파일 내용이 올바르지 않습니다.', true); return; }
       var issOk = !!(data.issues && window.Issues && Issues.valid(data.issues));
       var issNote = !window.Issues ? '' : issOk ? '\n(현장 이슈·쉬는 날도 백업 내용으로 바뀝니다)' : data.issues ? '\n(이 백업의 현장 이슈는 형식이 맞지 않아 지금 것을 그대로 둡니다)' : '\n(이 백업에는 현장 이슈가 없어 지금 것을 그대로 둡니다)';
-      if (!confirm('지금 목록을 백업 파일 내용으로 바꿉니다' + (data.mat ? '' : ' (이 백업에는 자재 목록이 없어 자재 목록은 그대로 둡니다)') + '. 계속할까요?' + issNote + '\n(잘못 불러오면 바로 "되돌리기"를 누르세요)')) return;
+      var lentOk = !!(data.lent && window.Lent && Lent.valid(data.lent));
+      var lentNote = !window.Lent ? '' : lentOk ? '\n(빌려준 자재/공구도 백업 내용으로 바뀝니다)' : data.lent ? '\n(이 백업의 빌려준 자재/공구는 형식이 맞지 않아 지금 것을 그대로 둡니다)' : '\n(이 백업에는 빌려준 자재/공구가 없어 지금 것을 그대로 둡니다)';
+      if (!confirm('지금 목록을 백업 파일 내용으로 바꿉니다' + (data.mat ? '' : ' (이 백업에는 자재 목록이 없어 자재 목록은 그대로 둡니다)') + '. 계속할까요?' + issNote + lentNote + '\n(잘못 불러오면 바로 "되돌리기"를 누르세요)')) return;
       snapshot();
       if (issOk) undoSnap.issues = Issues.exportData();
       var fix = function (i) { if (!i.id) i.id = uid(); i.done = !!i.done; };
@@ -1232,9 +1256,11 @@
         if (typeof data.contacts[n] === 'string') state.contacts[n] = data.contacts[n];
       });
       var issSaved = !issOk || Issues.replace(data.issues); // 이슈·쉬는 날 (예전 백업에는 없어서 그대로 둔다)
+      var lentSaved = !lentOk || Lent.replace(data.lent);   // 빌려준 자재/공구 (예전 백업에는 없어서 그대로 둔다)
       save(); viewDate = todayKey(); render();
       closeDlg($('menu'));
-      show(issSaved ? '백업을 불러왔습니다.' : '할 일은 불러왔지만 현장 이슈는 저장하지 못했습니다. 폰 저장 공간을 확인해 주세요.', !issSaved, true);
+      var miss = [issSaved ? '' : '현장 이슈', lentSaved ? '' : '빌려준 자재/공구'].filter(Boolean).join('·');
+      show(!miss ? '백업을 불러왔습니다.' : '할 일은 불러왔지만 ' + miss + '는 저장하지 못했습니다. 폰 저장 공간을 확인해 주세요.', !!miss, true);
     };
     r.readAsText(f);
   });

@@ -154,7 +154,10 @@
     if (!Array.isArray(c)) c = L.DEFAULT_CATS.slice();
     return c.filter(function (x) { return typeof x === 'string' && x && x !== UNK; });
   }
-  function saveCats(c) { localStorage.setItem(CATS_KEY, JSON.stringify(c)); }
+  function saveCats(c) {
+    localStorage.setItem(CATS_KEY, JSON.stringify(c));
+    try { window.dispatchEvent(new CustomEvent('voicetodo:cats')); } catch (e) {} // 빌려준 자재/공구의 업체 버튼도 같이 바뀌게
+  }
   function selCats() {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(SEL_KEY)); } catch (e) {}
@@ -325,6 +328,7 @@
     saveCats(list);
     saveSel(sel.map(function (y) { return y === c ? to : y; }).filter(function (y, i, a) { return a.indexOf(y) === i; }));
     pickSel = pickSel.map(function (y) { return y === c ? to : y; }).filter(function (y, i, a) { return a.indexOf(y) === i; });
+    try { window.dispatchEvent(new CustomEvent('voicetodo:catrename', { detail: { from: c, to: to } })); } catch (e) {} // 빌려준 기록의 업체 이름도 같이
     var changed = L.renameCat(photos, c, to);
     (changed.length ? putAll(changed) : Promise.resolve()).then(function () { drawCatList(); refreshChips(); render(); }, saveErr);
   }
@@ -734,5 +738,6 @@
   }
   // 새 버전 자동 새로고침을 미룰 때 쓴다 (찍는 중·저장 중·보내는 중)
   function busy() { return !$('cam').hidden || shots.length > 0 || importing > 0 || !!sending; }
-  window.Photos = { init: init, render: render, openCam: openCam, busy: busy };
+  window.Photos = { init: init, render: render, openCam: openCam, busy: busy,
+    cats: catList, editCats: openCatDlg }; // 빌려준 자재/공구에서 같은 업체 목록을 쓴다
 })();

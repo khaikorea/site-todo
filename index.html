@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -58,7 +58,7 @@
   </div>
   <nav class="seg" role="tablist">
     <button id="tabTodo" class="on" role="tab">할 일 <span id="todoBadge" class="cnt"></span></button>
-    <button id="tabMat" role="tab">자재 신청 <span id="matBadge" class="cnt"></span></button>
+    <button id="tabMat" role="tab">자재 관리 <span id="matBadge" class="cnt"></span></button>
     <button id="tabPhoto" role="tab">사진 <span id="photoBadge" class="cnt"></span></button>
   </nav>
 </header>
@@ -85,6 +85,16 @@
     <p id="matEmpty" class="empty">신청할 자재가 없습니다. "자재 철근 D13 50본"처럼 말해 보세요.</p>
     <button id="matDoneToggle" class="sectionToggle" hidden>신청 완료 <span id="matDoneCount"></span><span class="chev">▾</span></button>
     <ul id="matDoneList" class="list done"></ul>
+    <section id="lendWrap" class="lendWrap">
+      <div class="sectionHead lendHead"><span><span class="lendIc">↗</span> 빌려준 자재/공구 <span id="lendCount" class="muted"></span><span class="lendHint">· 돌려받으면 체크</span></span>
+        <button id="lendAdd" class="pill lendAddBtn" type="button">+ 추가</button></div>
+      <ul id="lendList" class="list lendList"></ul>
+      <p id="lendEmpty" class="empty">빌려준 것이 없습니다. "+ 추가"를 눌러 적어 두세요.</p>
+      <button id="lendRetToggle" class="sectionToggle closed" type="button" hidden>돌려받음 <span id="lendRetCount"></span><span class="chev">▾</span></button>
+      <ul id="lendRetList" class="list lendList"></ul>
+      <p id="lendOlder" class="lendOlder" hidden></p>
+      <button id="lendXl" class="lendXl" type="button" hidden>⬇ 빌려준·돌려받은 기록 엑셀로 받기</button>
+    </section>
   </div>
 
   <div id="photoView" hidden>
@@ -136,11 +146,11 @@
 <dialog id="editDlg" class="sheet">
   <h3 id="editTitle">수정</h3>
   <label class="fld">내용<textarea id="editText" rows="2"></textarea></label>
-  <label id="editLinkWrap" class="fld">참고링크<input id="editLink" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://… (쇼핑몰·제품 주소)"></label>
   <div id="editToggles" class="toggles">
     <button id="editImportant" class="toggle imp" aria-pressed="false"><svg><use href="#i-star"/></svg>중요</button>
     <button id="editSafety" class="toggle safe" aria-pressed="false"><svg><use href="#i-shield"/></svg>안전 업무</button>
   </div>
+  <label id="editLinkWrap" class="fld">참고링크<input id="editLink" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://… (쇼핑몰·제품 주소)"></label>
   <div id="editSubsWrap" class="fld">세부 작업
     <div id="editSubs" class="subList"></div>
     <div class="subAddRow"><input id="subNew" type="text" placeholder="세부 작업 추가" enterkeyhint="done"><button id="subAdd" type="button" class="btn">추가</button></div>
@@ -214,10 +224,28 @@
   <div class="btnRow"><span class="grow"></span><button class="btn" data-close>취소</button><button id="impGo" class="btn primary" type="button">넣기</button></div>
 </dialog>
 
+<dialog id="lendDlg" class="sheet">
+  <h3 id="lendTitle">빌려준 자재/공구 추가</h3>
+  <label class="fld">자재/공구명<input id="lendName" type="text" maxlength="60" placeholder="예: 전동드릴 2대" enterkeyhint="next"></label>
+  <div class="fld"><div class="lendCoHead"><span>업체</span><button id="lendCoEdit" class="linkBtn" type="button">업체 편집</button></div>
+    <div id="lendCos" class="ph-chips lendCos"></div>
+    <input id="lendCoText" type="text" maxlength="20" placeholder="업체 이름" hidden></div>
+  <label class="fld">빌려간 사람<input id="lendWho" type="text" maxlength="20" placeholder="예: 김반장" enterkeyhint="done"></label>
+  <div class="fld">빌려준 날
+    <div class="lendDateRow"><input id="lendDate" type="date"><button id="lendToday" class="btn lendDBtn" type="button" aria-pressed="false">오늘</button><button id="lendNoDate" class="btn lendDBtn" type="button" aria-pressed="false">나중에</button></div>
+    <div id="lendDateHint" class="lendDateHint"></div></div>
+  <div class="btnRow">
+    <button id="lendDel" class="btn danger" type="button">삭제</button>
+    <span class="grow"></span>
+    <button class="btn" type="button" data-close>취소</button>
+    <button id="lendSave" class="btn primary" type="button">저장</button>
+  </div>
+</dialog>
+
 <dialog id="catDlg" class="sheet">
   <h3>업체 편집</h3>
   <div class="subAddRow"><input id="catInput" type="text" maxlength="20" placeholder="업체 이름" enterkeyhint="done"><button id="catAdd" type="button" class="btn primary">넣기</button></div>
-  <p class="small">넣은 업체는 다음에도 버튼으로 남습니다. 이름을 바꾸면 이미 찍은 사진도 같이 바뀌고, 지워도 찍은 사진은 남습니다.</p>
+  <p class="small">넣은 업체는 다음에도 버튼으로 남습니다. 사진 탭과 빌려준 자재/공구에서 같은 목록을 씁니다. 이름을 바꾸면 이미 찍은 사진과 빌려준 기록도 같이 바뀌고, 지워도 사진과 기록은 남습니다.</p>
   <div id="catList" class="ph-catList"></div>
   <div class="btnRow"><span class="grow"></span><button class="btn" data-close>닫기</button></div>
 </dialog>
@@ -265,7 +293,7 @@
     <tr><td>"안전용역 김철수"</td><td>그 날만 안전 용역으로 기록·표시</td></tr>
     <tr><td>"나중에 할일 창고 정리"</td><td>번호 없이 매일 목록 아래에 고정</td></tr>
     <tr><td>"3번 나중에"</td><td>3번을 나중에 할 일로 옮기기 (○를 누르면 오늘 완료로 기록, 글자를 누르면 다시 오늘 할 일로)</td></tr>
-    <tr><td>"자재 철근 D13 50본", "자재 3번 완료"</td><td>자재 신청 목록</td></tr>
+    <tr><td>"자재 철근 D13 50본", "자재 3번 완료"</td><td>자재 관리 (신청할 자재)</td></tr>
     <tr><td>"내일", "어제 보여줘"</td><td>그 날짜로 이동</td></tr>
   </table>
   <p class="small"><b>손으로</b>: 줄을 <b>0.5초 길게 누르거나</b> 왼쪽 ⠿를 잠깐 누르고 있다가(살짝 떨리면 시작) 끌면 순서가 바뀌고, 아래에 뜨는 "내일로·모레로"에 놓으면 그 날로 옮겨집니다.
@@ -308,11 +336,12 @@
   </div>
 </dialog>
 
-<script src="parser.js?v=35"></script>
-<script src="weather.js?v=35"></script>
-<script src="sky.js?v=35"></script>
-<script src="photos.js?v=35"></script>
-<script src="issues.js?v=35"></script>
-<script src="app.js?v=35"></script>
+<script src="parser.js?v=36"></script>
+<script src="weather.js?v=36"></script>
+<script src="sky.js?v=36"></script>
+<script src="photos.js?v=36"></script>
+<script src="issues.js?v=36"></script>
+<script src="lent.js?v=36"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>
