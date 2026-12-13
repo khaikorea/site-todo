@@ -66,7 +66,7 @@
   }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '40';
+  var APP_VER = '41';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -133,7 +133,7 @@
     $('dateRel').textContent = rel || (P.keyToDate(viewDate).getMonth() + 1) + '월 ' + P.keyToDate(viewDate).getDate() + '일';
     $('dateLabel').textContent = rel ? mdLabel(viewDate) : DOW[P.keyToDate(viewDate).getDay()] + '요일';
     if (tab === 'mat') { $('dateRel').textContent = '자재 관리'; $('dateLabel').textContent = '구매 신청 · 빌려준 공구'; }
-    if (tab === 'photo') { $('dateRel').textContent = '현장 사진'; $('dateLabel').textContent = '업체별로 카톡 보내기'; }
+    if (tab === 'photo') { $('dateRel').textContent = '현장 사진'; $('dateLabel').textContent = '업체별 용역비 청구용'; }
     $('goToday').hidden = tab !== 'todo' || viewDate === tk;
     renderWeather();
 
