@@ -55,10 +55,13 @@
   function renameCo(data, from, to) {
     var n = 0; data.items.forEach(function (it) { if (it.co === from) { it.co = str(to, 20); n++; } }); return n;
   }
-  // 빌려준 것(새로 적은 것이 위), 돌려받은 것(최근에 받은 것이 위, max개만 보임)
+  // 빌려준 것(날짜 없는 것이 맨 위, 그다음 최근에 빌려준 것이 위·오래된 것이 아래), 돌려받은 것(최근에 받은 것이 위, max개만 보임)
   function view(data, max) {
     max = max || SHOW;
-    var out = data.items.filter(function (i) { return !i.back; }).sort(function (a, b) { return b.at - a.at; });
+    var out = data.items.filter(function (i) { return !i.back; }).sort(function (a, b) {
+      if (a.date !== b.date) { if (!a.date) return -1; if (!b.date) return 1; return a.date < b.date ? 1 : -1; }
+      return b.at - a.at;
+    });
     var ret = data.items.filter(function (i) { return i.back; }).sort(function (a, b) { return a.back < b.back ? 1 : a.back > b.back ? -1 : b.at - a.at; });
     return { out: out, ret: ret, shown: ret.slice(0, max), older: Math.max(0, ret.length - max) };
   }

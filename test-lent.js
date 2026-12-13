@@ -35,6 +35,11 @@ assert.strictEqual(L.view(d).out[0], b); // 새로 적은 것이 위
 L.update(d, b.id, { name: '레이저 레벨기', co: '나업체', who: '', date: '2026-12-11' });
 assert.strictEqual(b.name, '레이저 레벨기');
 assert.strictEqual(b.date, '2026-12-11');
+assert.strictEqual(L.view(d).out[0], a); // 날짜가 최근인 것이 위, 오래된 것이 아래
+var c0 = L.add(d, { name: '옛 공구', date: '2026-12-01' }, 300);
+var c1 = L.add(d, { name: '날짜 모름', date: '' }, 50);
+assert.deepStrictEqual(L.view(d).out.map(function (i) { return i.name; }), ['날짜 모름', '전동드릴', '레이저 레벨기', '옛 공구']);
+L.remove(d, c0.id); L.remove(d, c1.id);
 assert.strictEqual(L.update(d, b.id, { name: ' ' }), null);
 L.setBack(d, a.id, T);
 var v = L.view(d);
