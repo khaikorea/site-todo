@@ -66,7 +66,7 @@
   }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '38';
+  var APP_VER = '39';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -241,19 +241,12 @@
     try { var u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.indexOf('.') > 0 ? u.href : ''; } catch (e) { return ''; }
   }
   function linkHost(v) { try { return new URL(v).hostname.replace(/^www\./, ''); } catch (e) { return v; } }
-  // 자재 줄: 내용 / 구매사유 / 메모 / 참고링크
+  // 자재 줄: 내용 / 메모 (링크·구매사유는 수정 창과 목록 보내기에만)
   function matBody(body, l1, it) {
     var tx = el('span', 't', it.text); l1.appendChild(tx);
     if (it.important) { var st = el('span', 'tag star'); st.appendChild(svg('i-star')); st.setAttribute('aria-label', '중요'); tx.appendChild(st); } // ★는 글 바로 뒤
     body.appendChild(l1);
-    if (typeof it.reason === 'string' && it.reason) { var rs = el('div', 'memo reason'); rs.appendChild(el('b', null, '사유 ')); rs.appendChild(document.createTextNode(it.reason)); body.appendChild(rs); }
     if (it.memo) body.appendChild(el('div', 'memo', it.memo));
-    var href = typeof it.link === 'string' ? normLink(it.link) : ''; // 백업으로 들어온 값도 다시 검사 (http/https만)
-    if (href) {
-      var a = el('a', 'lnk', '🔗 ' + linkHost(href)); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.addEventListener('click', function (e) { e.stopPropagation(); }); // 링크는 수정창 대신 주소를 연다
-      body.appendChild(a);
-    }
   }
   // 구분선 줄: 손잡이로 옮기고 ✕로 지운다
   function dividerRow(it, list) {
@@ -1070,10 +1063,11 @@
     var pend = state.mat.items.filter(function (i) { return !i.done && !i.div; }).sort(function (a, b) { return ord(a) - ord(b); });
     var lines = ['[자재 구매 신청] ' + longLabel(todayKey())];
     pend.forEach(function (i, idx) {
+      lines.push(''); // 항목마다 한 줄 띄운다 (들여쓰기 없이)
       lines.push((idx + 1) + '. ' + i.text); // ★ 중요는 나만 보는 표시라 보내지 않는다
-      var lk2 = typeof i.link === 'string' ? normLink(i.link) : ''; if (lk2) lines.push('   - 링크: ' + lk2);
-      if (typeof i.memo === 'string' && i.memo) lines.push('   - 메모: ' + i.memo.replace(/\n/g, ' / '));
-      if (typeof i.reason === 'string' && i.reason) lines.push('   - 사유: ' + i.reason.replace(/\n/g, ' / '));
+      var lk2 = typeof i.link === 'string' ? normLink(i.link) : ''; if (lk2) lines.push('- 링크: ' + lk2);
+      if (typeof i.memo === 'string' && i.memo) lines.push('- 메모: ' + i.memo.replace(/\n/g, ' / '));
+      if (typeof i.reason === 'string' && i.reason) lines.push('- 사유: ' + i.reason.replace(/\n/g, ' / '));
     });
     var text = lines.join('\n');
     if (navigator.share) navigator.share({ text: text }).catch(function () {});
