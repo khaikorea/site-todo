@@ -270,9 +270,13 @@ td:first-child { color: var(--accent-ink); font-weight: 600; width: 60%; }
 /* 안전 용역 (그 날만) */
 .crew a.safe { border-color: var(--safe); background: var(--safe-soft); }
 .crew .stag { font-size: 10px; font-weight: 700; color: #fff; background: var(--safe); border-radius: 5px; padding: 0 4px; }
-.crewRows { grid-template-columns: 16px 1fr 1.3fr auto; }
+.crewRows { grid-template-columns: 16px 1fr 1.3fr auto auto; }
 .crewSafe { font-size: 12px; font-weight: 600; padding: 7px 8px; border-radius: 9px; border: 1px solid var(--line2); color: var(--muted); background: var(--surface); }
 .crewSafe[aria-pressed="true"] { background: var(--safe); border-color: var(--safe); color: #fff; }
+/* 타설 신호수 (그 날만) */
+.crew a.signal { border-color: #2f6fb3; background: #e8f0fa; }
+.crew .stag.sig { background: #2f6fb3; }
+.crewSig[aria-pressed="true"] { background: #2f6fb3; border-color: #2f6fb3; color: #fff; }
 /* 길게 눌러 옮기기 */
 .item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .item.pressing { transition: background .25s .12s; background: var(--sunk); } /* 스크롤만 할 땐 깜빡이지 않게 살짝 늦게 */

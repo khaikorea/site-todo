@@ -7,8 +7,8 @@
   var MAX_CREW = 6;
 
   // ---------- 저장 ----------
-  // state = { days: {'YYYY-MM-DD': {items:[...], crew:[{name,phone,safe?}]}}, mat: {items:[...]}, later: {items:[...]}, contacts: {이름: 전화}, lastBackup, kmaKey }
-  // crew.safe = 그 날만 안전 용역 (회계 구분용, 다른 날로 따라가지 않음)
+  // state = { days: {'YYYY-MM-DD': {items:[...], crew:[{name,phone,safe?,signal?}]}}, mat: {items:[...]}, later: {items:[...]}, contacts: {이름: 전화}, lastBackup, kmaKey }
+  // crew.safe = 그 날만 안전 용역, crew.signal = 그 날만 타설 신호수 (회계 구분용, 둘 중 하나만, 다른 날로 따라가지 않음)
   // later = 나중에 할 일: 번호 없이 매일 할 일 목록 아래에 고정
   // item  = { id, n(고정 번호), order(순서), text, memo?, done, doneAt?, createdAt, important?, safety?, needBy?(자재) }
   function load() {
@@ -66,7 +66,7 @@
   }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '42';
+  var APP_VER = '43';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -322,9 +322,10 @@
     var crew = (state.days[viewDate] && state.days[viewDate].crew) || [];
     row.appendChild(el('span', 'lbl', '용역'));
     crew.forEach(function (c) {
-      var a = el('a', (c.phone ? '' : 'nophone') + (c.safe ? ' safe' : ''));
+      var a = el('a', (c.phone ? '' : 'nophone') + (c.safe ? ' safe' : c.signal ? ' signal' : ''));
       a.appendChild(svg('i-phone')); a.appendChild(document.createTextNode(c.name));
       if (c.safe) a.appendChild(el('span', 'stag', '안전'));
+      else if (c.signal) a.appendChild(el('span', 'stag sig', '신호'));
       if (c.phone) { a.href = 'tel:' + c.phone.replace(/[^\d+]/g, ''); a.setAttribute('aria-label', c.name + '에게 전화'); }
       else { a.href = '#'; a.addEventListener('click', function (e) { e.preventDefault(); openCrew(); }); }
       row.appendChild(a);
@@ -345,8 +346,12 @@
       nm.addEventListener('change', (function (n, p) { return function () { if (!p.value && state.contacts[n.value.trim()]) p.value = state.contacts[n.value.trim()]; }; })(nm, ph));
       var sf = el('button', 'crewSafe', '안전'); sf.type = 'button'; setPressed(sf, !!c.safe);
       sf.setAttribute('aria-label', (i + 1) + '번째 용역 안전 용역 표시');
-      sf.addEventListener('click', (function (b) { return function () { setPressed(b, !isPressed(b)); }; })(sf));
-      box.append(el('span', null, i + 1), nm, ph, sf);
+      var sg = el('button', 'crewSafe crewSig', '신호'); sg.type = 'button'; setPressed(sg, !c.safe && !!c.signal);
+      sg.setAttribute('aria-label', (i + 1) + '번째 용역 타설 신호수 표시');
+      // 안전·신호는 둘 중 하나만 (한 사람을 두 번 세지 않게)
+      sf.addEventListener('click', (function (b, o) { return function () { var on = !isPressed(b); setPressed(b, on); if (on) setPressed(o, false); }; })(sf, sg));
+      sg.addEventListener('click', (function (b, o) { return function () { var on = !isPressed(b); setPressed(b, on); if (on) setPressed(o, false); }; })(sg, sf));
+      box.append(el('span', null, i + 1), nm, ph, sf, sg);
     }
     renderRecent();
     openDlg('crewDlg');
@@ -386,8 +391,8 @@
   function putCrew(name, phone) {
     var ins = crewInputs();
     for (var i = 0; i < ins.length; i += 2) if (ins[i].value.trim() === name) return;
-    var sfs = $('crewRows').querySelectorAll('.crewSafe');
-    for (var j = 0; j < ins.length; j += 2) if (!ins[j].value.trim()) { ins[j].value = name; ins[j + 1].value = phone || ''; if (sfs[j / 2]) setPressed(sfs[j / 2], false); return; } // 안전 표시는 그 날만: 불러올 때 따라오지 않음
+    var sfs = $('crewRows').querySelectorAll('.crewSafe:not(.crewSig)'), sgs = $('crewRows').querySelectorAll('.crewSig');
+    for (var j = 0; j < ins.length; j += 2) if (!ins[j].value.trim()) { ins[j].value = name; ins[j + 1].value = phone || ''; if (sfs[j / 2]) setPressed(sfs[j / 2], false); if (sgs[j / 2]) setPressed(sgs[j / 2], false); return; } // 안전·신호 표시는 그 날만: 불러올 때 따라오지 않음
     show('용역은 ' + MAX_CREW + '명까지 적을 수 있습니다.', true);
   }
   $('crewPrev').addEventListener('click', function () {
@@ -396,12 +401,13 @@
     state.days[keys[keys.length - 1]].crew.forEach(function (c) { putCrew(c.name, c.phone); });
   });
   $('crewSave').addEventListener('click', function () {
-    var ins = crewInputs(), sfs = $('crewRows').querySelectorAll('.crewSafe'), crew = [];
+    var ins = crewInputs(), sfs = $('crewRows').querySelectorAll('.crewSafe:not(.crewSig)'), sgs = $('crewRows').querySelectorAll('.crewSig'), crew = [];
     for (var i = 0; i < ins.length; i += 2) {
       var n = ins[i].value.trim(), p = ins[i + 1].value.trim();
       if (!n) continue;
       var c = p ? { name: n, phone: p } : { name: n };
       if (sfs[i / 2] && isPressed(sfs[i / 2])) c.safe = true;
+      else if (sgs[i / 2] && isPressed(sgs[i / 2])) c.signal = true;
       crew.push(c);
     }
     snapshot();
@@ -409,15 +415,16 @@
     if (crew.length) d.crew = crew; else delete d.crew;
     crew.forEach(function (c) { if (c.phone) { delete state.contacts[c.name]; state.contacts[c.name] = c.phone; } });
     cleanup(viewDate); save(); closeDlg($('crewDlg')); render();
-    var ns = crew.filter(function (c) { return c.safe; }).length;
-    show('용역 ' + crew.length + '명을 기록했습니다' + (ns ? ' (안전 ' + ns + '명)' : '') + '.', false, true);
+    var ns = crew.filter(function (c) { return c.safe; }).length, ng = crew.filter(function (c) { return c.signal; }).length;
+    var tg = [ns ? '안전 ' + ns + '명' : '', ng ? '신호 ' + ng + '명' : ''].filter(Boolean).join(', ');
+    show('용역 ' + crew.length + '명을 기록했습니다' + (tg ? ' (' + tg + ')' : '') + '.', false, true);
   });
   function addCrewByVoice(date, names, heard, safe) {
     snapshot();
     var d = day(date), crew = d.crew || [], added = [], marked = [];
     names.forEach(function (n) {
       var ex = crew.filter(function (c) { return c.name === n; })[0];
-      if (ex) { if (safe && !ex.safe) { ex.safe = true; marked.push(n); } return; } // "안전 용역 ○○" → 이미 있는 사람은 그 날 안전으로 표시만
+      if (ex) { if (safe && !ex.safe) { ex.safe = true; delete ex.signal; marked.push(n); } return; } // "안전 용역 ○○" → 이미 있는 사람은 그 날 안전으로 표시만
       if (crew.length >= MAX_CREW) return;
       var c = state.contacts[n] ? { name: n, phone: state.contacts[n] } : { name: n };
       if (safe) c.safe = true;
@@ -892,7 +899,7 @@
     keys.forEach(function (dk) {
       var d = state.days[dk], dt = P.keyToDate(dk);
       out.push(dt.getFullYear() + '.' + (dt.getMonth() + 1) + '.' + dt.getDate() + ' (' + DOW[dt.getDay()] + ')');
-      out.push('용역: ' + d.crew.map(function (c) { return c.name + (c.safe ? '(안전)' : ''); }).join(', '));
+      out.push('용역: ' + d.crew.map(function (c) { return c.name + (c.safe ? '(안전)' : c.signal ? '(신호)' : ''); }).join(', '));
       var done = d.items.filter(function (i) { return i.done; }).sort(function (a, b) { return (a.doneAt || 0) - (b.doneAt || 0); });
       if (!done.length) out.push('- (완료 작업 없음)');
       done.forEach(function (i) {
@@ -902,13 +909,22 @@
       doneTotal += done.length;
       out.push('');
     });
-    // 맨 위: 달마다 안전 용역 수 (그 날 안전으로 표시된 사람을 날짜마다 1명씩 센 연인원)
+    // 맨 위: 달마다 총 용역 수와 그중 안전 용역·타설 신호수 (날짜마다 1명씩 센 연인원)
     var months = {}, mkeys = [];
-    if (range === 'all') keys.forEach(function (dk) { var m = dk.slice(0, 7); if (!months[m]) { months[m] = 0; mkeys.push(m); } });
-    else for (var mk = from.slice(0, 7); mk <= to.slice(0, 7); mk = P.addDays(mk + '-01', 32).slice(0, 7)) { months[mk] = 0; mkeys.push(mk); }
-    keys.forEach(function (dk) { var m = dk.slice(0, 7); if (m in months) months[m] += d0(dk); });
-    function d0(dk) { return state.days[dk].crew.filter(function (c) { return c.safe; }).length; }
-    var head = mkeys.map(function (m) { return (+m.slice(0, 4)) + '년 ' + (+m.slice(5, 7)) + '월 안전용역 수: ' + months[m] + '명'; });
+    function m0() { return { all: 0, safe: 0, sig: 0 }; }
+    if (range === 'all') keys.forEach(function (dk) { var m = dk.slice(0, 7); if (!months[m]) { months[m] = m0(); mkeys.push(m); } });
+    else for (var mk = from.slice(0, 7); mk <= to.slice(0, 7); mk = P.addDays(mk + '-01', 32).slice(0, 7)) { months[mk] = m0(); mkeys.push(mk); }
+    keys.forEach(function (dk) {
+      var m = dk.slice(0, 7); if (!(m in months)) return;
+      state.days[dk].crew.forEach(function (c) { months[m].all++; if (c.safe) months[m].safe++; else if (c.signal) months[m].sig++; });
+    });
+    var head = [];
+    mkeys.forEach(function (m, i) {
+      if (i) head.push('');
+      head.push((+m.slice(0, 4)) + '년 ' + (+m.slice(5, 7)) + '월 총 용역 수: ' + months[m].all + '명');
+      head.push('- 안전용역 수: ' + months[m].safe + '명');
+      head.push('- 타설 신호수: ' + months[m].sig + '명');
+    });
     if (head.length) out = head.concat(['']).concat(out);
     $('reportText').value = keys.length ? out.join('\n').trim() : (head.length ? head.join('\n') + '\n\n' : '') + '이 기간에 용역이 출역한 날이 없습니다.\n(날짜 아래 "+ 출역 용역"에서 기록하면 여기 모입니다.)';
     $('reportInfo').textContent = keys.length ? keys.length + '일 · 완료 ' + doneTotal + '건' : '';
