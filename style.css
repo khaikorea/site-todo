@@ -133,8 +133,8 @@ body.dragging { user-select: none; -webkit-user-select: none; }
 .ghost.seeThru { opacity: .35; } /* 날짜 칸 글자가 비치게 */
 body.dragging .feedback { visibility: hidden; } /* 끄는 동안 알림이 칸 뒤에 겹치지 않게 */
 .dropRow { display: flex; gap: 8px; align-items: stretch; justify-content: center; }
-.dropLbl { flex: 0 0 42px; align-self: center; text-align: right; font-size: 13px; font-weight: 700; color: var(--accent); }
-.dropRow.copy .dropLbl { color: #2f6fb3; }
+.dropLbl { flex: 0 0 50px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.dropRow.copy .dropLbl { background: #2f6fb3; }
 .dropRow.copy .drop { border-color: #2f6fb3; color: #2f6fb3; }
 .dropRow.copy .drop.over { background: #2f6fb3; color: #fff; }
 .drop small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); }
