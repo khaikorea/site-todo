@@ -66,7 +66,7 @@
   }
 
   // ---------- 버전 / 새 버전 받기 ----------
-  var APP_VER = '43';
+  var APP_VER = '44';
   $('appVer').textContent = APP_VER;
   if (/[?&]u=/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} show('새 버전(' + APP_VER + ')으로 바뀌었습니다.', false, false); }
   $('updateBtn').addEventListener('click', function () {
@@ -467,12 +467,12 @@
     dst.items.push(it);
   }
   // 할 일을 다음 날 목록에 복사(오늘 것은 그대로). 끝나지 않은 세부 작업만 따라간다
-  function nextDup(it, fromDate) {
-    var d = state.days[P.addDays(fromDate, 1)];
+  function nextDup(it, fromDate, toDate) { // toDate 없으면 다음 날
+    var d = state.days[toDate || P.addDays(fromDate, 1)];
     return d && d.items.filter(function (i) { return !i.done && i.text === it.text && i.from === fromDate; })[0];
   }
-  function copyToNext(it, fromDate) {
-    var to = P.addDays(fromDate, 1), dst = day(to);
+  function copyToNext(it, fromDate, toDate) { // toDate 없으면 다음 날
+    var to = toDate || P.addDays(fromDate, 1), dst = day(to);
     var c = { id: uid(), text: it.text, done: false, createdAt: Date.now(), from: fromDate };
     if (it.memo) c.memo = it.memo;
     if (it.important) c.important = true;
@@ -553,16 +553,22 @@
     document.body.classList.add('dragging');
     var bar = $('dropbar'); bar.textContent = '';
     if (list === 'todo') {
-      dropTargets().forEach(function (k) {
-        var b = el('div', 'drop'); b.dataset.date = k;
-        b.appendChild(document.createTextNode((relName(k) || shortDate(k)) + '로'));
-        b.appendChild(el('small', null, shortDate(k)));
-        bar.appendChild(b);
+      // 두 줄: 옮기기 / 복사 (구분선은 옮기기만)
+      (it.div ? ['move'] : ['move', 'copy']).forEach(function (mode) {
+        var row = el('div', 'dropRow ' + mode);
+        row.appendChild(el('span', 'dropLbl', mode === 'copy' ? '복사' : '옮기기'));
+        dropTargets().forEach(function (k) {
+          var b = el('div', 'drop'); b.dataset.date = k; b.dataset.mode = mode;
+          b.appendChild(document.createTextNode((relName(k) || shortDate(k)) + '로'));
+          b.appendChild(el('small', null, shortDate(k)));
+          row.appendChild(b);
+        });
+        bar.appendChild(row);
       });
       bar.hidden = false;
     }
     var before = Array.prototype.map.call(li.parentNode.children, function (x) { return x.dataset.id; }).join(',');
-    drag = { li: li, it: it, list: list, ghost: ghost, dy: p.e0.y - rect.top, ul: li.parentNode, over: null, pid: p.pid, before: before, y0: p.e0.y, moved: false };
+    drag = { li: li, it: it, list: list, ghost: ghost, dy: p.e0.y - rect.top, ul: li.parentNode, over: null, copy: false, inBar: false, pid: p.pid, before: before, y0: p.e0.y, moved: false };
   }
   function onDragMove(e) {
     if (!drag || e.pointerId !== drag.pid) return;
@@ -572,9 +578,10 @@
     if (!drag.moved) { if (Math.abs(e.clientY - drag.y0) < 14) return; drag.moved = true; }
     var target = document.elementFromPoint(e.clientX, e.clientY);
     var drop = target && target.closest && target.closest('.drop');
-    Array.prototype.forEach.call($('dropbar').children, function (d) { d.classList.toggle('over', d === drop); });
-    drag.over = drop ? drop.dataset.date : null;
-    if (drop || (target && target.closest && target.closest('#dropbar'))) return;
+    Array.prototype.forEach.call($('dropbar').querySelectorAll('.drop'), function (d) { d.classList.toggle('over', d === drop); });
+    drag.over = drop ? drop.dataset.date : null; drag.copy = !!drop && drop.dataset.mode === 'copy'; drag.ghost.classList.toggle('seeThru', !!drop);
+    drag.inBar = !drop && !!(target && target.closest && target.closest('#dropbar')); // 글자·칸 사이 틈
+    if (drop || drag.inBar) return;
     // 같은 목록 안에서 자리 찾기
     var kids = Array.prototype.slice.call(drag.ul.children), pi = kids.indexOf(drag.li);
     var sibs = kids.filter(function (x) { return x !== drag.li; });
@@ -588,7 +595,8 @@
     }
     if (found ? drag.li.nextSibling !== ref : drag.ul.lastChild !== drag.li) slideTo(drag.ul, drag.li, ref);
     // 화면 끝에 가까우면 자동 스크롤
-    if (e.clientY < 140) window.scrollBy(0, -8); else if (e.clientY > window.innerHeight - 150) window.scrollBy(0, 8);
+    var bottom = $('dropbar').hidden ? window.innerHeight - 150 : $('dropbar').getBoundingClientRect().top - 30; // 날짜 칸 바로 위
+    if (e.clientY < 140) window.scrollBy(0, -8); else if (e.clientY > bottom) window.scrollBy(0, 8);
   }
   // 자리가 바뀌면 다른 줄들이 '착' 미끄러져 맞춰진다 (FLIP)
   function slideTo(ul, li, ref) {
@@ -607,7 +615,7 @@
     if (!drag || (e && e.pointerId !== drag.pid)) return;
     var d = drag; drag = null; lastDragEnd = Date.now();
     var g = d.ghost;
-    if (d.over || (e && e.type === 'pointercancel')) g.remove();
+    if (d.over || d.inBar || (e && e.type === 'pointercancel')) g.remove();
     else { // 놓은 자리로 '착' 내려앉기
       var to = d.li.getBoundingClientRect();
       g.style.transition = 'top .15s ease-out, left .15s ease-out, transform .15s ease-out, box-shadow .15s';
@@ -617,7 +625,16 @@
     d.li.classList.remove('placeholder');
     document.body.classList.remove('dragging');
     $('dropbar').hidden = true;
-    if (e && e.type === 'pointercancel') { render(); return; }
+    if ((e && e.type === 'pointercancel') || d.inBar) { render(); return; } // 날짜 칸을 비껴 놓으면 아무것도 바꾸지 않는다
+    if (d.over && d.copy) { // 원래 날짜에는 그대로 두고 그 날에 하나 더
+      var dup = nextDup(d.it, viewDate, d.over);
+      if (dup) { render(); show(shortName(d.over) + ' 목록에 이미 있습니다 (' + dup.n + '번): ' + d.it.text, true); return; }
+      snapshot();
+      var cp = copyToNext(d.it, viewDate, d.over);
+      save(); render();
+      show('➕ ' + d.it.n + '번을 ' + shortName(cp.to) + '로 복사했습니다 (' + cp.n + '번).', false, true);
+      return;
+    }
     if (d.over) {
       snapshot();
       var oldN = d.it.n;

@@ -126,10 +126,17 @@ body.mat .wx { display: none; }
 .ghost { position: fixed; z-index: 50; pointer-events: none; border: 1px solid var(--line2); border-radius: 10px; list-style: none;
   box-shadow: 0 10px 30px rgba(31,30,28,.18); transform: rotate(-1deg); opacity: .96; margin: 0; }
 body.dragging { user-select: none; -webkit-user-select: none; }
-.dropbar { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 64px); z-index: 40; display: flex; gap: 8px;
+.dropbar { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 64px); z-index: 40; display: flex; flex-direction: column; gap: 8px;
   justify-content: center; padding: 10px 12px; }
-.drop { flex: 1; max-width: 160px; padding: 14px 6px; border-radius: 12px; border: 1.5px dashed var(--accent); background: rgba(255,255,255,.96);
+.drop { flex: 1; max-width: 160px; min-width: 0; padding: 10px 2px; white-space: nowrap; border-radius: 12px; border: 1.5px dashed var(--accent); background: rgba(255,255,255,.96);
   color: var(--accent-ink); font-weight: 700; font-size: 14px; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.ghost.seeThru { opacity: .35; } /* 날짜 칸 글자가 비치게 */
+body.dragging .feedback { visibility: hidden; } /* 끄는 동안 알림이 칸 뒤에 겹치지 않게 */
+.dropRow { display: flex; gap: 8px; align-items: stretch; justify-content: center; }
+.dropLbl { flex: 0 0 42px; align-self: center; text-align: right; font-size: 13px; font-weight: 700; color: var(--accent); }
+.dropRow.copy .dropLbl { color: #2f6fb3; }
+.dropRow.copy .drop { border-color: #2f6fb3; color: #2f6fb3; }
+.dropRow.copy .drop.over { background: #2f6fb3; color: #fff; }
 .drop small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); }
 .drop.over { background: var(--accent); color: #fff; border-style: solid; }
 .drop.over small { color: rgba(255,255,255,.85); }
