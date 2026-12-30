@@ -98,4 +98,13 @@ assert.deepStrictEqual(L.DEFAULT_CATS, []);
   assert.strictEqual(L.dateSpan([P('a', [], {}, 0)], now), '');
 })();
 
+// 흔들린 사진 대신 화면 장면을 쓸지
+var A = { score: 0.5, blurry: false };
+assert.strictEqual(L.useAlt({ score: 0.1, blurry: true }, A), true);
+assert.strictEqual(L.useAlt({ score: 0.3, blurry: false }, A), false); // 찍은 사진이 흐리지 않으면 그대로 (화질이 더 좋다)
+assert.strictEqual(L.useAlt({ score: null, blurry: false }, A), false);
+assert.strictEqual(L.useAlt({ score: 0.19, blurry: true }, { score: 0.21, blurry: false }), false); // 차이가 작으면 그대로
+assert.strictEqual(L.useAlt({ score: 0.1, blurry: true }, { score: 0.15, blurry: true }), false);
+assert.strictEqual(L.useAlt({ score: 0.1, blurry: true }, null), false);
+
 console.log('모두 통과');

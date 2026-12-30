@@ -114,6 +114,13 @@
     return { score: sc, blurry: sc < BLUR_RATIO };
   }
 
+  // 찍은 사진이 흔들렸을 때, 셔터를 누른 순간 화면에서 고른 장면(alt)으로 바꿀지 정한다.
+  // 바꾸는 경우: 찍은 사진이 흐리고, 장면은 흐리지 않으면서 뚜렷하게 선명할 때만.
+  // 센서가 흔들림을 봤어도 사진이 흐리지 않으면 바꾸지 않는다 (장면은 찍은 사진보다 화질이 낮다)
+  function useAlt(still, alt) {
+    return !!alt && still.blurry && !alt.blurry && alt.score !== null && alt.score > still.score * 1.15;
+  }
+
   // 날짜 표시: 오늘(12/12 토), 어제(12/11 금), 그저께(12/10 목), 그 전은 12/9 수
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
   function dayStart(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
@@ -131,7 +138,7 @@
     if (dayStart(a) === dayStart(b)) return dayLabel(b, now);
     return dayLabel(a, now) + '~' + dayLabel(b, now);
   }
-  return { dayLabel: dayLabel, dateSpan: dateSpan, blurCheck: blurCheck, UNK: UNK, DEFAULT_CATS: DEFAULT_CATS, KEEP_MS: KEEP_MS, toggleCat: toggleCat, setCats: setCats, isSent: isSent, deleteAt: deleteAt,
+  return { dayLabel: dayLabel, dateSpan: dateSpan, blurCheck: blurCheck, useAlt: useAlt, UNK: UNK, DEFAULT_CATS: DEFAULT_CATS, KEEP_MS: KEEP_MS, toggleCat: toggleCat, setCats: setCats, isSent: isSent, deleteAt: deleteAt,
     expired: expired, groups: groups, renameCat: renameCat, catsFromPhotos: catsFromPhotos, markSent: markSent, unmarkSent: unmarkSent, shareText: shareText, batches: batches, fileName: fileName };
 });
 
@@ -367,7 +374,6 @@
   function refreshChips() {
     if (pickFiles && $('impDlg').open) drawPick();
     if (!$('cam').hidden) { chipRow($('camChips'), camSel(), camToggle); drawCamTop(); }
-    if ($('shootDlg').open) drawShoot();
     if (viewing) drawViewerChips();
   }
   function camToggle(c, forceOn) {
@@ -405,7 +411,7 @@
   }
   function stopStream() {
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
-    stream = null; track = null; imgCap = null;
+    stream = null; track = null; imgCap = null; spare = null; scoreCv = null;
     $('camVideo').srcObject = null;
   }
   // 화면은 바로 닫고, 찍는 중인 사진이 다 저장된 뒤에 카메라를 끈다
@@ -452,27 +458,29 @@
     return new Promise(function (res, rej) { c.toBlob(function (b) { if (b) res(b); else rej(new Error('blob')); }, 'image/jpeg', q); });
   }
   // 긴 변 800px로 줄인 회색 값으로 흔들림 판별 (실패해도 사진 저장은 그대로)
-  var BLUR_SIDE = 800;
+  var BLUR_SIDE = 800, scoreCv = null; // 판별용 작은 캔버스는 하나를 돌려 쓴다
   function sharpness(img) {
     try {
       var k = Math.min(1, BLUR_SIDE / Math.max(img.width, img.height));
       var w = Math.round(img.width * k), h = Math.round(img.height * k);
-      var c = document.createElement('canvas'); c.width = w; c.height = h;
-      var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+      var c = scoreCv || (scoreCv = document.createElement('canvas')); c.width = w; c.height = h;
+      var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
       var d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
       for (var i = 0, j = 0; i < g.length; i++, j += 4) g[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
       return L.blurCheck(g, w, h);
     } catch (e) { return { score: null, blurry: false }; }
   }
-  function storeShot(src, cats, at, shaky) {
+  function storeShot(src, cats, at, shaky, alt) {
     return enqueue(function () {
-      return toImageSource(src).then(function (img) {
+      // 찍은 사진을 열지 못하면 잡아 둔 장면이라도 저장한다
+      return toImageSource(src).catch(function (e) { if (alt) return alt.c; throw e; }).then(function (img) {
+        var bc = sharpness(img), bad = !!shaky || bc.blurry;
+        if (alt && L.useAlt(bc, alt)) { if (img.close) img.close(); img = alt.c; bad = false; }
         return scaleTo(img, MAX_SIDE, QUALITY).then(function (big) {
           return scaleTo(img, THUMB, 0.7).then(function (small) { return [big, small]; });
         }).then(function (r) {
-          var bc = sharpness(img);
           if (img.close) img.close();
-          var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: at || Date.now(), cats: cats.slice(), sent: {}, blob: r[0], thumb: r[1], blurry: !!shaky || bc.blurry };
+          var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: at || Date.now(), cats: cats.slice(), sent: {}, blob: r[0], thumb: r[1], blurry: bad };
           return putP(p).then(function () { photos.push(p); return p; });
         }, function (e) { if (img.close) img.close(); throw e; });
       });
@@ -482,7 +490,7 @@
   // 셔터를 누르면 폰 흔들림 센서(자이로)를 보고, 손이 멈춘 순간 찍는다. 최대 STILL_MAX ms 기다린다.
   // 센서가 없거나 값이 안 오면 바로 찍는다
   // 찍는 동안(셔터~사진 받기) 회전이 SHAKE_DEG(도/초)를 넘으면 흔들림으로 본다 — 장면과 상관없이 가장 믿을 만한 신호
-  var STILL_DEG = 15, STILL_N = 2, STILL_MAX = 600, SHAKE_DEG = 25, motion = { t: 0, v: 0 }, waiters = [], peaks = [], PEAK_MS = 300;
+  var STILL_DEG = 15, STILL_N = 2, STILL_MAX = 300, SHAKE_DEG = 25, motion = { t: 0, v: 0 }, waiters = [], peaks = [], PEAK_MS = 300;
   var BLUR_MSG = '방금 사진이 흔들린 것 같습니다. 한 장 더 찍어 주세요.';
   function onMotion(e) {
     var r = e.rotationRate; if (!r || r.alpha === null) return;
@@ -511,10 +519,39 @@
   }
   // 카메라를 닫으면 기다리지 말고 바로 찍는다 (폰을 내리기 전에)
   function stopWaiting() { waiters.slice().forEach(function (w) { w(true); }); }
+  // 셔터를 누른 순간부터 사진을 찍기 직전까지 화면에 나온 장면 중 가장 선명한 한 장을 남겨 둔다.
+  // 찍은 사진이 흔들렸을 때만 이 장면을 대신 쓴다 (storeShot). 화면 해상도가 낮으면 쓰지 않는다
+  var ALT_MIN = 1600, spare = null;
+  function burst() {
+    var v = $('camVideo'), best = null, on = true;
+    function look() {
+      if (!on || !stream) return;
+      try {
+        var side = Math.max(v.videoWidth, v.videoHeight);
+        if (side >= ALT_MIN) {
+          // 먼저 한 번 그려 두고 그 그림으로 점수를 낸다 (영상을 두 번 읽으면 서로 다른 장면일 수 있다)
+          var k = Math.min(1, MAX_SIDE / side), c = spare || document.createElement('canvas');
+          spare = c;
+          c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+          var sc = sharpness(c);
+          if (sc.score !== null && (!best || sc.score > best.score)) {
+            spare = best ? best.c : null;
+            best = { c: c, score: sc.score, blurry: sc.blurry };
+          }
+        }
+      } catch (e) { return; }
+      setTimeout(look, 30);
+    }
+    look();
+    return function () { on = false; return best; };
+  }
   function shoot() {
     var cats = camSel();
     if (!cats.length || !stream || shots.length >= MAX_PENDING) return;
+    var bu = burst(), alt = null;
     var job = whenStill().then(function () {
+      alt = bu();
       var f = $('camFlash'); f.classList.add('on');
       requestAnimationFrame(function () { requestAnimationFrame(function () { f.classList.remove('on'); }); });
       var live = motion.t && Date.now() - motion.t < 500, pk = { v: live ? motion.v : 0 };
@@ -523,7 +560,7 @@
       var stop = function () { peaks = peaks.filter(function (k) { return k !== pk; }); };
       setTimeout(stop, PEAK_MS);
       return grab().then(function (src) { stop(); return { src: src, shaky: live && pk.v >= SHAKE_DEG }; }, function (e) { stop(); throw e; });
-    }).then(function (r) { return storeShot(r.src, cats, 0, r.shaky); });
+    }).then(function (r) { return storeShot(r.src, cats, 0, r.shaky, alt); });
     shots.push(job); drawShut();
     job.then(function (p) {
       camCount++; $('camN').textContent = '이번 ' + camCount + '장';
@@ -535,62 +572,6 @@
       else if ($('camTo').textContent === BLUR_MSG) drawCamTop(); // 다시 찍은 사진이 괜찮으면 경고를 내린다
     }, function () { notify('사진을 저장하지 못했습니다. 다시 찍어 주세요.'); })
       .then(function () { shots = shots.filter(function (x) { return x !== job; }); drawShut(); });
-  }
-
-  // ---------- 폰 기본 카메라로 찍기 ("사진 찍기" 버튼) ----------
-  // 업체를 고르고 → 폰 카메라로 찍고 "확인" → 고른 업체로 앱에 저장. 창은 열려 있어 이어서 찍을 수 있다
-  // (위의 앱 안 카메라 openCam은 지금 버튼에 연결되어 있지 않다. 폰에서 새 방식을 확인할 때까지 남겨 둔다)
-  var shootN = 0, shootBad = 0, shootNote = '', shootBlur = false, shootUrl = null, saving = 0, camOut = false;
-  // 카메라가 떠 있거나 저장 중인 동안 표시를 남긴다. 그 사이 폰이 앱을 꺼 버리면 다음에 열 때 알려 준다
-  var OUT_KEY = 'voiceTodo.photoOut';
-  function markOut() {
-    try { if (camOut || saving) localStorage.setItem(OUT_KEY, '1'); else localStorage.removeItem(OUT_KEY); } catch (e) {}
-  }
-  function camBack() { if (camOut) { camOut = false; markOut(); } }
-  function freeShootUrl() { if (shootUrl) { URL.revokeObjectURL(shootUrl); shootUrl = null; } }
-  function openShoot() {
-    if (!camSel().length) saveSel([catList()[0] || UNK]);
-    shootN = 0; shootBad = 0; shootNote = ''; shootBlur = false; freeShootUrl();
-    $('shootLast').hidden = true;
-    drawShoot(); openDlg('shootDlg');
-  }
-  function drawShoot() {
-    var s = camSel(), to = $('shootTo'), m = $('shootMsg');
-    chipRow($('shootChips'), s, camToggle);
-    to.textContent = s.length ? '지금 찍는 사진 → ' : '';
-    if (s.length) to.appendChild(el('b', '', s.join(' · ')));
-    $('shootGo').disabled = !s.length;
-    $('shootGo').textContent = !s.length ? '업체를 골라 주세요' : shootN ? '한 장 더 찍기' : '카메라 열기';
-    m.textContent = saving ? '저장하는 중…' : shootNote;
-    m.classList.toggle('err', !saving && shootBlur);
-    $('shootLast').classList.toggle('blur', shootBlur);
-    // 저장하지 못한 장수는 창을 닫을 때까지 남긴다 (다음 사진이 저장돼도 지우지 않는다)
-    $('shootBad').hidden = !shootBad;
-    $('shootBad').textContent = shootBad ? '⚠ ' + shootBad + '장은 저장하지 못했습니다. 다시 찍어 주세요. 계속 안 되면 폰 저장 공간을 확인해 주세요.' : '';
-  }
-  function shootCam() { camOut = true; markOut(); fileFallback(); }
-  function onShot() {
-    var f = this.files && this.files[0];
-    camOut = false; markOut();
-    if (!f) return; // 찍지 않고 돌아옴
-    var cats = camSel(); if (!cats.length) cats = [UNK];
-    saving++; markOut(); drawShoot();
-    storeShot(f, cats).then(function (p) {
-      saving--; markOut(); render();
-      var m = cats.join(' · ') + '에 저장했습니다.';
-      if (!$('shootDlg').open) { show(shootBad ? shootBad + '장은 저장하지 못했습니다. 다시 찍어 주세요.' : m, !!shootBad); return; }
-      shootN++; freeShootUrl();
-      shootUrl = URL.createObjectURL(p.thumb);
-      var last = $('shootLast'); last.style.backgroundImage = 'url(' + shootUrl + ')'; last.hidden = false;
-      shootBlur = !!p.blurry;
-      shootNote = '이번 ' + shootN + '장 · ' + m + (p.blurry ? ' 흔들린 것 같습니다. 한 장 더 찍어 주세요.' : '');
-      drawShoot();
-    }, function () {
-      saving--; markOut();
-      shootBad++;
-      if ($('shootDlg').open) drawShoot();
-      else show('사진을 저장하지 못했습니다. 다시 찍어 주세요. 계속 안 되면 폰 저장 공간을 확인해 주세요.', true);
-    });
   }
 
   // ---------- 사진 한 장 ----------
@@ -767,20 +748,19 @@
   // ---------- 연결 ----------
   function init(opt) {
     show = opt.show || show; onCount = opt.onCount || null;
-    $('photoShoot').addEventListener('click', openShoot);
-    $('shootGo').addEventListener('click', shootCam);
-    $('shootDlg').addEventListener('close', freeShootUrl);
+    $('photoShoot').addEventListener('click', openCam);
     $('photoPick').addEventListener('click', function () { $('pickFile').click(); });
     $('pickFile').addEventListener('change', onPick);
     $('impGo').addEventListener('click', doImport);
     $('impDlg').addEventListener('close', function () { pickFiles = null; });
     $('camDone').addEventListener('click', closeCam);
     $('camShut').addEventListener('click', shoot);
-    $('camFile').addEventListener('change', onShot);
-    $('camFile').addEventListener('cancel', camBack);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) camBack(); });
-    var lost = false;
-    try { lost = !!localStorage.getItem(OUT_KEY); localStorage.removeItem(OUT_KEY); } catch (e) {}
+    $('camFile').addEventListener('change', function () {
+      var f = this.files && this.files[0]; if (!f) return;
+      var cats = camSel(); if (!cats.length) cats = [UNK];
+      storeShot(f, cats).then(function () { render(); show('사진을 ' + cats.join(' · ') + '에 넣었습니다.'); }, saveErr);
+    });
+    try { localStorage.removeItem('voiceTodo.photoOut'); } catch (e) {} // 버전 46에서만 쓰던 표시 지우기
     $('catAdd').addEventListener('click', addCat);
     $('catEdit').addEventListener('click', function () { openCatDlg(null); });
     $('catInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addCat(); } });
@@ -793,13 +773,10 @@
     // 화면을 벗어나면 카메라를 끈다
     document.addEventListener('visibilitychange', function () { if (document.hidden && !$('cam').hidden) closeCam(); });
     window.addEventListener('popstate', function () { if (!$('cam').hidden) closeCam(); });
-    load().then(function () {
-      if (onCount) render();
-      if (lost) show('사진을 찍는 동안 앱이 꺼졌습니다. 마지막 사진이 저장되지 않았을 수 있으니 사진 탭을 확인해 주세요.', true);
-    });
+    load().then(function () { if (onCount) render(); });
   }
   // 새 버전 자동 새로고침을 미룰 때 쓴다 (찍는 중·저장 중·보내는 중)
-  function busy() { return !$('cam').hidden || shots.length > 0 || saving > 0 || importing > 0 || !!sending; }
+  function busy() { return !$('cam').hidden || shots.length > 0 || importing > 0 || !!sending; }
   window.Photos = { init: init, render: render, openCam: openCam, busy: busy,
     cats: catList, editCats: openCatDlg }; // 빌려준 자재/공구에서 같은 업체 목록을 쓴다
 })();
