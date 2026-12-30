@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="현장 할일">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -217,6 +217,15 @@
   <div class="btnRow"><span class="grow"></span><button class="btn" data-close>나중에</button></div>
 </dialog>
 
+<dialog id="shootDlg" class="sheet">
+  <h3>사진 찍기</h3>
+  <p class="small">업체를 고르고(여러 개 선택 가능) 폰 카메라로 찍은 뒤 "확인"을 누르면 그 업체로 저장됩니다.</p>
+  <div id="shootChips" class="ph-chips"></div>
+  <div id="shootTo" class="ph-shotTo"></div><div class="ph-shotRow"><div id="shootLast" class="ph-last" hidden></div><span id="shootMsg" class="ph-shotMsg" role="status"></span></div><p id="shootBad" class="ph-shotBad" role="alert" hidden></p>
+  <button id="shootGo" class="ph-shoot ph-shotGo" type="button">카메라 열기</button>
+  <div class="btnRow"><span class="grow"></span><button class="btn" data-close>완료</button></div>
+</dialog>
+
 <dialog id="impDlg" class="sheet">
   <h3 id="impTitle">사진첩 사진 넣기</h3>
   <p class="small">어느 업체 사진인지 골라 주세요 (여러 개 선택 가능). 사진첩의 원본은 그대로 남습니다.</p>
@@ -336,12 +345,12 @@
   </div>
 </dialog>
 
-<script src="parser.js?v=45"></script>
-<script src="weather.js?v=45"></script>
-<script src="sky.js?v=45"></script>
-<script src="photos.js?v=45"></script>
-<script src="issues.js?v=45"></script>
-<script src="lent.js?v=45"></script>
-<script src="app.js?v=45"></script>
+<script src="parser.js?v=46"></script>
+<script src="weather.js?v=46"></script>
+<script src="sky.js?v=46"></script>
+<script src="photos.js?v=46"></script>
+<script src="issues.js?v=46"></script>
+<script src="lent.js?v=46"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>

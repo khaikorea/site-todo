@@ -492,6 +492,14 @@ body.photo .feedback { bottom: calc(env(safe-area-inset-bottom) + 96px); }
 .ph-tools .linkBtn { font-size: 14px; padding: 10px 4px; }
 .ph-catRow .linkBtn { padding: 6px 4px; font-size: 13px; }
 #impChips { margin: 4px 0 14px; }
+/* 폰 기본 카메라로 찍기 */
+.ph-shotRow { display: flex; align-items: center; gap: 10px; min-height: 52px; margin: 12px 0; }
+.ph-shotMsg { font-size: 14.5px; font-weight: 600; color: var(--safe); overflow-wrap: anywhere; }
+.ph-shotMsg.err { color: var(--red); }
+.ph-shotTo { font-size: 14.5px; color: var(--ink2); margin-top: 12px; }
+.ph-shotBad { font-size: 14.5px; font-weight: 700; color: var(--red); margin: 0 0 12px; }
+.ph-shotGo { width: 100%; margin-bottom: 10px; }
+.ph-shotGo[disabled] { opacity: .4; }
 /* 흔들림 */
 .ph-blur { position: absolute; right: 3px; top: 3px; background: #c62828; color: #fff; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 1px 4px; line-height: 1.4; }
 .ph-last.blur { border-color: #ff5252; }
